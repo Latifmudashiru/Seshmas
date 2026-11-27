@@ -1,11 +1,14 @@
 import { STATUS_LABEL } from '../gameLogic'
+import { teamPodiumEntries } from '../podiumData'
+import Podium from './Podium'
 
 // The Games tab: the games list from the database (view only) and what is on right now.
 // Scores and standings live on the admin side.
-export default function Leaderboard({ game, isAdmin = false, onOpenAdmin }) {
+export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenAdmin }) {
   const { activeGames = [], status = 'idle', available = false, title } = game || {}
   const running = available && status !== 'idle'
   const currentId = running ? game.state?.game_id : null
+  const teamPodium = teamPodiumEntries(teamsState?.teams)
 
   return (
     <section className="screen">
@@ -35,6 +38,18 @@ export default function Leaderboard({ game, isAdmin = false, onOpenAdmin }) {
           <button type="button" className="btn-luxury-outline quiz-card-btn" onClick={onOpenAdmin}>
             Open admin games
           </button>
+        )}
+      </div>
+
+      {/* Top 3 teams (everyone sees the order; only admins see the points) */}
+      <div className="timeline-game-card luxury-card">
+        <div className="game-card-top-row">
+          <span className="game-round-pill">TEAM PODIUM</span>
+        </div>
+        {teamPodium.any ? (
+          <Podium entries={teamPodium.entries} variant="team" showValues={isAdmin} className="quiz-podium" />
+        ) : (
+          <p className="game-card-type">No team points yet. The podium appears after the first round.</p>
         )}
       </div>
 

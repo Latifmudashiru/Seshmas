@@ -116,6 +116,18 @@
 .pod-place { font-size: 32px; font-weight: 700; line-height: 1; color: var(--muted); }
 .pod-block .score { margin-top: 8px; font-size: 20px; }
 .pod-pts { font-size: 12px; color: var(--muted); }
+.pod-who.is-static { cursor: default; }
+/* team podium: coloured initial instead of a photo */
+.pod-team-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--on-gold);
+  font-weight: 800;
+  font-size: 24px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
 .pod.gold .pod-block { background: var(--gold); --score-color: var(--on-gold); }
 .pod.gold .pod-place,
 .pod.gold .pod-pts { color: var(--on-gold); }

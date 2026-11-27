@@ -174,7 +174,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             isAdmin={isAdmin}
           />
         )}
-        {view.tab === 'board' && <Leaderboard game={game} isAdmin={isAdmin} onOpenAdmin={openAdmin} />}
+        {view.tab === 'board' && <Leaderboard game={game} teamsState={teamsState} isAdmin={isAdmin} onOpenAdmin={openAdmin} />}
         {view.tab === 'qr' && (
           <MyQR
             playerId={playerId}

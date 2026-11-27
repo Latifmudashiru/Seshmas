@@ -715,3 +715,65 @@
   opacity: 1;
   pointer-events: auto;
 }
+
+/* ---------- team podium (reuses the phone Podium, scaled up for the TV) ---------- */
+.tv-board-teams {
+  max-width: calc(var(--u) * 110);
+}
+
+.tv-board-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 5);
+  align-items: center;
+}
+
+.tv-team-podium {
+  gap: calc(var(--u) * 1.4);
+  margin: 0;
+}
+
+.tv-team-podium .pod-team-badge {
+  width: calc(var(--u) * 8) !important;
+  height: calc(var(--u) * 8) !important;
+  font-size: calc(var(--u) * 4);
+}
+
+.tv-team-podium .pod-who {
+  gap: calc(var(--u) * 1);
+  padding: calc(var(--u) * 0.6) 0 calc(var(--u) * 1.2);
+}
+
+.tv-team-podium .pod-name {
+  font-size: calc(var(--u) * 2.6);
+  font-weight: 800;
+}
+
+.tv-team-podium .pod-1 .pod-block {
+  height: calc(var(--u) * 20);
+}
+
+.tv-team-podium .pod-2 .pod-block {
+  height: calc(var(--u) * 15);
+}
+
+.tv-team-podium .pod-3 .pod-block {
+  height: calc(var(--u) * 11);
+}
+
+.tv-team-podium .pod-block {
+  padding-top: calc(var(--u) * 1.4);
+}
+
+.tv-team-podium .pod-place {
+  font-size: calc(var(--u) * 5);
+}
+
+.tv-team-podium .pod-block .score {
+  margin-top: calc(var(--u) * 0.8);
+  font-size: calc(var(--u) * 4);
+}
+
+.tv-team-podium .pod-pts {
+  font-size: calc(var(--u) * 1.6);
+}

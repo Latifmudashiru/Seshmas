@@ -11,6 +11,8 @@ import { useQuiz } from '../useQuiz'
 import { useScores } from '../useScores'
 import { useQuestionClock } from '../useQuestionClock'
 import Avatar from './Avatar'
+import Podium from './Podium'
+import { teamPodiumEntries } from '../podiumData'
 
 // Big-screen display for a laptop plugged into a TV, opened at /?tv.
 // It is a PASSIVE viewer: no login, no tab bar, read-only. It follows game_state and quiz_state
@@ -385,10 +387,14 @@ function TeamStandings({ teams }) {
   const rows = [...teams]
     .sort((a, b) => b.totalPoints - a.totalPoints || String(a.name).localeCompare(String(b.name)))
     .map((t) => ({ id: t.id, name: t.name, color: t.color, points: t.totalPoints }))
+  const podium = teamPodiumEntries(teams)
   return (
-    <div className="tv-board">
+    <div className="tv-board tv-board-teams">
       <span className="tv-kicker">TEAM STANDINGS</span>
-      <Bars rows={rows} empty="No teams yet" />
+      <div className={podium.any ? 'tv-board-split' : undefined}>
+        {podium.any && <Podium entries={podium.entries} variant="team" showValues className="quiz-podium tv-team-podium" />}
+        <Bars rows={rows} empty="No teams yet" />
+      </div>
     </div>
   )
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuestionClock } from '../useQuestionClock'
 import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
+import Podium from './Podium'
+import { playerPodiumEntries } from '../podiumData'
 import { IconBack, IconCheck } from './Icons'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -418,6 +420,14 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
         )}
       </div>
 
+      {/* top 3 of this run: everyone sees names and photos, only admins see the points */}
+      <Podium
+        entries={playerPodiumEntries(standings)}
+        showValues={isAdmin}
+        onSelect={isAdmin ? onOpenProfile : undefined}
+        className="quiz-podium"
+      />
+
       {!isAdmin ? (
         <>
           <OwnResult standing={myStanding} label="Your result" />
@@ -439,13 +449,13 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
             <TeamRows rows={teamStandings} />
           </div>
 
-          {standings.length > 0 && (
+          {standings.length > 3 && (
             <div className="quiz-standings luxury-card">
               <div className="section-title-row">
-                <h2 className="dash-section-title">Players</h2>
+                <h2 className="dash-section-title">Other players</h2>
                 <span className="section-caption-tag">THIS QUIZ</span>
               </div>
-              <PlayerRows rows={standings} onOpenProfile={onOpenProfile} />
+              <PlayerRows rows={standings.slice(3)} onOpenProfile={onOpenProfile} />
             </div>
           )}
         </>

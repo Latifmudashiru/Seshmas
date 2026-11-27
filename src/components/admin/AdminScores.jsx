@@ -5,6 +5,8 @@ import { useRounds } from '../../useRounds'
 import { useScores } from '../../useScores'
 import { rankScores } from '../../quizLogic'
 import Avatar from '../Avatar'
+import Podium from '../Podium'
+import { teamPodiumEntries } from '../../podiumData'
 
 const CHIPS = [-5, -1, 1, 5]
 
@@ -27,6 +29,7 @@ export default function AdminScores({ teamsState, players, notify }) {
   const teamsByPoints = useMemo(() => [...teams].sort((a, b) => b.totalPoints - a.totalPoints), [teams])
   const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams])
   const playersByName = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players])
+  const teamPodium = useMemo(() => teamPodiumEntries(teams), [teams])
   const quizBoard = useMemo(() => rankScores(scoreRows, players), [scoreRows, players])
 
   async function apply(e) {
@@ -66,6 +69,16 @@ export default function AdminScores({ teamsState, players, notify }) {
 
   return (
     <>
+      {/* Top 3 teams */}
+      {teamPodium.any && (
+        <div className="host-card luxury-card">
+          <div className="section-title-row">
+            <h2 className="dash-section-title">Team podium</h2>
+          </div>
+          <Podium entries={teamPodium.entries} variant="team" showValues className="quiz-podium" />
+        </div>
+      )}
+
       {/* Team totals */}
       <div className="host-card luxury-card">
         <div className="section-title-row">
