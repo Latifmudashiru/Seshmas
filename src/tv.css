@@ -575,6 +575,7 @@
 
 .tv-lobby-main {
   min-width: 0;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: calc(var(--u) * 1.2);
@@ -582,7 +583,10 @@
 
 .tv-brand {
   font-family: var(--font-display);
-  font-size: calc(var(--u) * 13);
+  /* never wider than its column: shrink with the column, cap at the full TV size */
+  font-size: min(calc(var(--u) * 13), 15cqw);
+  white-space: nowrap;
+  padding-right: 0.08em; /* room for the gradient-clipped last letter */
   line-height: 1;
   font-weight: 800;
   background: linear-gradient(135deg, var(--gold-highlight), var(--gold));
@@ -776,4 +780,12 @@
 
 .tv-team-podium .pod-pts {
   font-size: calc(var(--u) * 1.6);
+}
+
+/* Narrow / portrait windows: stack the lobby so neither column gets squeezed. */
+@media (max-aspect-ratio: 4/3) {
+  .tv-lobby {
+    grid-template-columns: 1fr;
+    align-content: center;
+  }
 }

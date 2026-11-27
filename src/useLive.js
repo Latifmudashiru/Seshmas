@@ -19,9 +19,24 @@ export function useLive(tables, refetch) {
     for (const table of tables) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => schedule())
     }
-    channel.subscribe((status) => setLive(status === 'SUBSCRIBED'))
+    // Refetch on every (re)subscribe: covers changes made while connecting, and anything missed
+    // while the socket was down (phone asleep, network blip).
+    channel.subscribe((status) => {
+      setLive(status === 'SUBSCRIBED')
+      if (status === 'SUBSCRIBED') schedule()
+    })
+    // Phones suspend the tab when locked; catch up as soon as it's visible / back online.
+    const wake = () => {
+      if (document.visibilityState === 'visible') schedule()
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('focus', wake)
+    window.addEventListener('online', wake)
     return () => {
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('focus', wake)
+      window.removeEventListener('online', wake)
       supabase.removeChannel(channel)
     }
     // run once on mount; refetch/tables are stable for our callers
