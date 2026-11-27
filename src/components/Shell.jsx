@@ -40,11 +40,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   useQuizAutoReveal(quiz, isHost)
 
   const me = ranked.find((p) => p.id === playerId)
-  const onlineCount = ranked.filter((p) => {
-    if (p.id === playerId) return true
-    const code = p.id.charCodeAt(p.id.length - 1) || 0
-    return code % 2 === 0
-  }).length
+  const onlineCount = ranked.filter((p) => p.status !== 'offline' && !p.offline).length
 
   useEffect(() => {
     window.history.replaceState({ view: firstView.current, depth: 0 }, '', window.location.pathname)
@@ -113,7 +109,13 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
                 HOST
               </button>
             )}
-            <LiveDot live={inbox.live} />
+            {(view.tab === 'guests' || view.tab === 'teams') ? (
+              <span className="live on" style={{ fontSize: '11px', letterSpacing: '0.06em' }}>
+                <i className="live-dot" /> {onlineCount} ACTIVE
+              </span>
+            ) : (
+              <LiveDot live={inbox.live} />
+            )}
           </div>
         </div>
       </header>

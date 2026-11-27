@@ -34,7 +34,7 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
         {/* Live Party Status Banner */}
         <div className="dash-party-live-status">
           <div className="live-status-item">
-            <span className="live-status-lbl">GAME</span>
+            <span className="live-status-lbl">NEXT GAME</span>
             <strong className="live-status-val text-gold">Christmas Trivia</strong>
           </div>
           <div className="meta-divider-vertical" />
@@ -85,13 +85,15 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
 
           <div
             className="metric-card luxury-card"
-            onClick={() => onNavigate('guests')}
+            onClick={() => onNavigate('board')}
             role="button"
             tabIndex={0}
           >
-            <span className="metric-num-emerald">{onlineCount || 8}</span>
-            <span className="metric-label">Active on App</span>
-            <span className="metric-arrow">Connect →</span>
+            <span className="metric-num-emerald" style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+              15 <span style={{ fontSize: '13px', fontWeight: 600, fontFamily: 'var(--font-sans)', letterSpacing: '0.04em', textTransform: 'uppercase', opacity: 0.85 }}>min</span>
+            </span>
+            <span className="metric-label">Till Next Game</span>
+            <span className="metric-arrow">View Games →</span>
           </div>
         </div>
       </div>

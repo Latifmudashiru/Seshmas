@@ -13,20 +13,31 @@ const onKey = (fn) => (e) => {
   }
 }
 
+function joinedAgo(isoString) {
+  if (!isoString) return null
+  const diff = Date.now() - new Date(isoString).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'Just joined'
+  if (mins < 60) return `Joined ${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `Joined ${hrs}h ago`
+  return `Joined ${new Date(isoString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+}
+
 export default function Guests({ playerId, onOpenProfile, teamsState }) {
   const { ranked } = useStandings()
   const { teams = [], myTeam, me } = teamsState || {}
 
   const [q, setQ] = useState('')
-  const [sectionTab, setSectionTab] = useState('all') // 'all' | 'teams' | 'online'
+  const [sectionTab, setSectionTab] = useState('all') // 'all' | 'teams'
   const [showTeamModal, setShowTeamModal] = useState(false)
   const [modalFocusTeamId, setModalFocusTeamId] = useState(null)
   const [expandedTeamId, setExpandedTeamId] = useState(null)
 
-  const isOnline = (id) => {
-    if (id === playerId) return true
-    const code = id.charCodeAt(id.length - 1) || 0
-    return code % 2 === 0
+  const isOnline = (p) => {
+    if (!p) return true
+    if (p.id === playerId) return true
+    return p.status !== 'offline' && !p.offline
   }
 
   // Map player ID to their enriched team
@@ -37,7 +48,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
     })
   })
 
-  const onlineCount = ranked.filter((p) => isOnline(p.id)).length
+  const onlineCount = ranked.filter(isOnline).length
 
   // Filtered guest list
   const filteredGuests = ranked.filter((p) => {
@@ -45,9 +56,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
     const matchesQuery =
       p.name.toLowerCase().includes(q.trim().toLowerCase()) ||
       (team?.name && team.name.toLowerCase().includes(q.trim().toLowerCase()))
-    if (!matchesQuery) return false
-    if (sectionTab === 'online') return isOnline(p.id)
-    return true
+    return matchesQuery
   }).sort((a, b) => {
     if (a.id === playerId) return -1
     if (b.id === playerId) return 1
@@ -66,12 +75,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
   return (
     <section className="screen">
       <header className="screen-head">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <h1 className="screen-title-serif">Guests & Teams</h1>
-          <span className="live on" style={{ fontSize: '11px', letterSpacing: '0.06em' }}>
-            <i className="live-dot" /> {onlineCount} ACTIVE
-          </span>
-        </div>
+        <h1 className="screen-title-serif">Guests & Teams</h1>
         <p>Browse party guests and peek team rosters. Teams are assigned by the host.</p>
       </header>
 
@@ -92,14 +96,17 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
           <p className="banner-callout-sub">
             The host will shuffle every guest into a team. Your team appears here as soon as it's set.
           </p>
-          <button
+          <motion.button
             type="button"
             className="btn-luxury-gold"
             style={{ width: '100%', marginTop: 12 }}
             onClick={() => openTeamPeek(null)}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            transition={{ type: 'spring', damping: 20, stiffness: 400 }}
           >
             PEEK THE TEAMS →
-          </button>
+          </motion.button>
         </motion.div>
       ) : (
         <div className="guest-my-team-pill-card luxury-card">
@@ -117,14 +124,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn-luxury-outline"
-            style={{ fontSize: '12px', padding: '6px 12px' }}
-            onClick={() => openTeamPeek(myTeam.id)}
-          >
-            <IconTeams size={14} /> Peek Teams
-          </button>
         </div>
       )}
 
@@ -148,14 +147,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
         >
           Teams & Rosters ({teams.length})
         </button>
-        <button
-          type="button"
-          aria-pressed={sectionTab === 'online'}
-          className={`guest-filter-pill ${sectionTab === 'online' ? 'active' : ''}`}
-          onClick={() => setSectionTab('online')}
-        >
-          Active Now ({onlineCount})
-        </button>
       </div>
 
       {/* ======================================================== */}
@@ -163,7 +154,18 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
       {/* ======================================================== */}
       {sectionTab === 'teams' && (
         <div className="teams-tab-container">
-          <div className="teams-grid-stack">
+          {teams.length === 0 ? (
+            <div className="team-empty-placeholder luxury-card" style={{ padding: '36px 20px', textAlign: 'center' }}>
+              <IconTeams size={36} style={{ opacity: 0.4, margin: '0 auto 12px', display: 'block', color: 'var(--gold)' }} />
+              <h3 style={{ fontFamily: 'var(--font-heading)', color: 'var(--gold-light)', fontSize: '18px', marginBottom: '6px' }}>
+                No Teams Configured Yet
+              </h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
+                Teams and rosters have not been set up or assigned by the host yet.
+              </p>
+            </div>
+          ) : (
+            <div className="teams-grid-stack">
             {teams.map((team) => {
               const isMy = team.id === myTeam?.id
               const isExpanded = expandedTeamId === team.id
@@ -263,7 +265,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                               <strong>
                                 {m.name} {m.id === me?.id && '(You)'}
                               </strong>
-                              <span>{m.isDrinker ? '🍷 Dedicated Drinker · ' : ''}{m.points} pts</span>
+                              <span>{m.isDrinker ? 'Dedicated Drinker · ' : ''}{m.points} pts</span>
                             </div>
                             <span className="peek-view-arrow">Profile →</span>
                           </div>
@@ -275,6 +277,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
               )
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -298,8 +301,15 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
           </div>
 
           <div className="guest-cards-list">
-            {filteredGuests.map((p, idx) => {
-              const online = isOnline(p.id)
+            {filteredGuests.length === 0 ? (
+              <div className="guest-empty-placeholder luxury-card" style={{ padding: '36px 20px', textAlign: 'center', marginTop: 8 }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: 0 }}>
+                  {q ? `No guests matching "${q}"` : 'No guests have joined the party yet.'}
+                </p>
+              </div>
+            ) : (
+              filteredGuests.map((p, idx) => {
+                const online = isOnline(p)
               const isMe = p.id === playerId
               const team = playerTeamMap[p.id]
 
@@ -316,8 +326,8 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                   tabIndex={0}
                 >
                   <div className="guest-card-left">
-                    <div style={{ position: 'relative' }}>
-                      <Avatar player={p} size={50} />
+                    <div style={{ position: 'relative', flexShrink: 0 }}>
+                      <Avatar player={p} size={56} />
                       <span
                         className={`guest-status-indicator ${online ? 'online' : 'offline'}`}
                       />
@@ -360,6 +370,15 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                         ) : (
                           <span
                             className="guest-team-pill unassigned"
+                            style={{
+                              borderStyle: 'dashed',
+                              borderColor: 'rgba(221,168,58,0.35)',
+                              color: 'rgba(221,168,58,0.65)',
+                              background: 'rgba(221,168,58,0.05)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
                             role="button"
                             tabIndex={0}
                             onClick={(e) => {
@@ -374,35 +393,63 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                               }
                             }}
                           >
-                            Awaiting team
+                            <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'rgba(221,168,58,0.45)', flexShrink: 0 }} />
+                            Awaiting Team
                           </span>
                         )}
 
-                        <span className="guest-card-points">
-                          {p.total || 0} pts
-                        </span>
+                        {(p.total || 0) > 0 && (
+                          <span className="guest-card-points" style={{ color: 'var(--gold)', fontWeight: 700 }}>
+                            {p.total} pts
+                          </span>
+                        )}
                       </div>
+
+                      {/* Join time */}
+                      {p.created_at && (
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', opacity: 0.7, marginTop: 2, display: 'block', letterSpacing: '0.03em' }}>
+                          {joinedAgo(p.created_at)}
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   <div className="guest-card-actions">
-                    <span className="guest-card-arrow" aria-hidden="true">→</span>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontFamily: 'var(--font-heading)',
+                        letterSpacing: '0.08em',
+                        color: 'rgba(221,168,58,0.55)',
+                        border: '1px solid rgba(221,168,58,0.2)',
+                        borderRadius: '999px',
+                        padding: '4px 10px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      View →
+                    </span>
                   </div>
                 </motion.div>
               )
-            })}
+            })
+          )}
           </div>
         </>
       )}
 
       {/* Team roster peek (read-only) */}
-      <TeamModal
-        isOpen={showTeamModal}
-        onClose={() => setShowTeamModal(false)}
-        teamsState={teamsState}
-        initialTeamId={modalFocusTeamId}
-        onOpenProfile={onOpenProfile}
-      />
+      <AnimatePresence>
+        {showTeamModal && (
+          <TeamModal
+            isOpen={showTeamModal}
+            onClose={() => setShowTeamModal(false)}
+            teamsState={teamsState}
+            initialTeamId={modalFocusTeamId}
+            onOpenProfile={onOpenProfile}
+          />
+        )}
+      </AnimatePresence>
     </section>
   )
 }

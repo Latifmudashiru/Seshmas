@@ -1,10 +1,11 @@
 import { useState, useCallback, useMemo } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
+import { INITIAL_TEAMS } from './mockData'
 import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned } from './teamShuffle'
 
 export function useTeams(playerId) {
-  const [teams, setTeams] = useState([])
+  const [teams, setTeams] = useState(INITIAL_TEAMS)
   const [players, setPlayers] = useState([])
   const [scores, setScores] = useState([])
   const [loaded, setLoaded] = useState(false)
@@ -16,7 +17,7 @@ export function useTeams(playerId) {
       supabase.from('scores').select('*'),
     ])
 
-    const teamData = tRes.data || []
+    const teamData = (tRes.data && tRes.data.length > 0) ? tRes.data : INITIAL_TEAMS
 
     setTeams(teamData)
     setPlayers(pRes.data || [])
