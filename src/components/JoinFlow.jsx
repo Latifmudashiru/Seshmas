@@ -1,4 +1,5 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
+import { loadJoinDraft, saveJoinDraft } from '../session'
 import { motion, AnimatePresence } from 'framer-motion'
 import { normalizeHandle } from '../socials'
 import { MOCK_PARTY_CODE } from '../mockData'
@@ -84,13 +85,19 @@ async function findPlayerByUsername(username) {
 
 export default function JoinFlow({ onJoined }) {
   // 'code' -> 'choice' -> 'login' | 'signup'
-  const [currentStep, setCurrentStep] = useState('code')
-  const [loginName, setLoginName] = useState('')
+  // A refresh mid-flow resumes where the guest was (code already accepted, typed fields, selfie).
+  const [draft] = useState(() => loadJoinDraft() || {})
+  const [currentStep, setCurrentStep] = useState(draft.step || 'code')
+  const [loginName, setLoginName] = useState(draft.loginName || '')
 
-  const [partyCodeInput, setPartyCodeInput] = useState('')
-  const [name, setName] = useState('')
-  const [instagram, setInstagram] = useState('')
-  const [selfie, setSelfie] = useState(null)
+  const [partyCodeInput, setPartyCodeInput] = useState(draft.partyCodeInput || '')
+  const [name, setName] = useState(draft.name || '')
+  const [instagram, setInstagram] = useState(draft.instagram || '')
+  const [selfie, setSelfie] = useState(draft.selfie || null)
+
+  useEffect(() => {
+    saveJoinDraft({ step: currentStep, loginName, partyCodeInput, name, instagram, selfie })
+  }, [currentStep, loginName, partyCodeInput, name, instagram, selfie])
   const [selfieError, setSelfieError] = useState('')
 
   const [error, setError] = useState('')

@@ -7,11 +7,13 @@ import {
   backToLobby,
   clearRounds,
   deleteGame,
+  setNextGame,
   drawRound,
   fetchGameState,
   fetchGames,
   fetchRound,
   setTvView,
+  setNextGameAt,
   measureClockOffset,
   startCountdown,
   updateGame,
@@ -31,6 +33,7 @@ export function useGame({ isAdmin }) {
   const [state, setState] = useState(null)
   const [games, setGames] = useState([])
   const [round, setRound] = useState(null)
+  const [playedIds, setPlayedIds] = useState([])
   const [available, setAvailable] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [offsetMs, setOffsetMs] = useState(0)
@@ -93,6 +96,17 @@ export function useGame({ isAdmin }) {
     setGames(res.data)
   }, [])
 
+  // Which games already had a finished round, so guests only see what's next.
+  const loadPlayed = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.from('game_rounds').select('game_id,ended_at')
+      if (error) return
+      setPlayedIds([...new Set((data || []).filter((r) => r.ended_at && r.game_id).map((r) => r.game_id))])
+    } catch {
+      // keep the last known list
+    }
+  }, [])
+
   const syncClock = useCallback(async () => {
     const off = await measureClockOffset(supabase)
     if (off != null) setOffsetMs(off)
@@ -101,7 +115,10 @@ export function useGame({ isAdmin }) {
 
   useLive(['game_state'], loadState)
   useLive(['games'], loadGames)
-  useLive(['game_rounds'], loadRound)
+  useLive(['game_rounds'], () => {
+    loadRound()
+    loadPlayed()
+  })
 
   useEffect(() => {
     syncClock()
@@ -115,6 +132,7 @@ export function useGame({ isAdmin }) {
       loadState()
       loadGames()
       loadRound()
+      loadPlayed()
       syncClock()
     }
     const onVisible = () => {
@@ -126,7 +144,7 @@ export function useGame({ isAdmin }) {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', refetchAll)
     }
-  }, [loadState, loadGames, loadRound, syncClock])
+  }, [loadState, loadGames, loadRound, loadPlayed, syncClock])
 
   const status = state?.status || 'idle'
 
@@ -205,8 +223,14 @@ export function useGame({ isAdmin }) {
       addGame: (input) => afterEdit(addGame(supabase, input, gamesRef.current)),
       updateGame: (id, input) => afterEdit(updateGame(supabase, id, input)),
       deleteGame: (id) => afterEdit(deleteGame(supabase, id)),
+      setNext: (id) => afterEdit(setNextGame(supabase, id, gamesRef.current)),
       setTvView: async (view) => {
         const res = await setTvView(supabase, view)
+        await loadState()
+        return res
+      },
+      setNextAt: async (iso) => {
+        const res = await setNextGameAt(supabase, iso)
         await loadState()
         return res
       },
@@ -226,6 +250,14 @@ export function useGame({ isAdmin }) {
 
   const activeGames = useMemo(() => games.filter((g) => g.active), [games])
 
+  // The one game guests get to see: the first active game (catalogue order) not played yet and
+  // not the one running right now. Admins still see the whole list.
+  const nextGame = useMemo(() => {
+    const currentId = status !== 'idle' ? state?.game_id : null
+    const played = new Set(playedIds)
+    return activeGames.find((g) => g.id !== currentId && !played.has(g.id)) || null
+  }, [activeGames, playedIds, status, state])
+
   return {
     loaded,
     available,
@@ -233,12 +265,15 @@ export function useGame({ isAdmin }) {
     status,
     games,
     activeGames,
+    nextGame,
+    playedIds,
     game,
     kind,
     title,
     round,
     countdownS,
     tvView: state?.tv_view || 'auto',
+    nextGameAt: state?.next_game_at || null,
     remainingMs,
     secondsLeft,
     serverOffsetMs: offsetMs,

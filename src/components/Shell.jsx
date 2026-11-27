@@ -30,9 +30,12 @@ const ROOT = { tab: 'home', stack: [] }
 const depthNow = () => window.history.state?.depth || 0
 
 export default function Shell({ playerId, onLeave, initialProfile }) {
-  const [view, setView] = useState(() =>
-    initialProfile ? { tab: 'guests', stack: [{ type: 'profile', id: initialProfile }] } : ROOT,
-  )
+  const [view, setView] = useState(() => {
+    if (initialProfile) return { tab: 'guests', stack: [{ type: 'profile', id: initialProfile }] }
+    // After a refresh, land back on the tab the guest was on.
+    const tab = window.history.state?.view?.tab
+    return TABS.some((t) => t.id === tab) ? { tab, stack: [] } : ROOT
+  })
   const firstView = useRef(view)
   const inbox = useInbox(playerId)
   const { players } = usePlayers()
@@ -123,9 +126,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
       <header className="topbar">
         <div className="topbar-in">
           <div className="topbar-brand-wrap">
-            <span className="brand-presents-text" style={{ fontSize: '8px', letterSpacing: '0.28em' }}>
-              PGLA PRESENTS
-            </span>
+            <span className="brand-presents-text topbar-presents">PGLA PRESENTS</span>
             <span className="logo" style={{ fontSize: '22px' }}>SeshMas</span>
           </div>
           <div className="host-topbar-right">

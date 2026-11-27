@@ -8,8 +8,7 @@ import DemoBanner from './components/DemoBanner'
 import FestiveAtmosphere from './components/FestiveAtmosphere'
 import Profile from './components/Profile'
 import TvDisplay from './components/TvDisplay'
-
-const KEY = 'seshmas_player_id'
+import { loadSession, saveSession, clearSession, clearJoinDraft } from './session'
 
 // /?tv is the big-screen display: no login, no party code, read-only.
 const isTvMode = () => new URLSearchParams(window.location.search).has('tv')
@@ -37,32 +36,36 @@ function Main() {
   const [playerId, setPlayerId] = useState(undefined)
   const [joining, setJoining] = useState(false)
   const [showWaiting, setShowWaiting] = useState(false)
-  const [guestName, setGuestName] = useState('')
+  const [guestName, setGuestName] = useState(() => loadSession().name || '')
+  // Remembered guest after a refresh / coming back: one tap "Log back in as <name>".
+  const [resumeFor, setResumeFor] = useState(null)
 
   useEffect(() => {
-    const stored = localStorage.getItem(KEY)
+    const { id: stored } = loadSession()
     if (!stored) {
       setPlayerId(null)
       return
     }
-    supabase
-      .from('players')
-      .select('id,name')
-      .eq('id', stored)
-      .maybeSingle()
+    Promise.resolve(supabase.from('players').select('id,name').eq('id', stored).maybeSingle())
       .then(({ data, error }) => {
         if (!error && !data) {
-          localStorage.removeItem(KEY)
+          // The guest was removed from the party - forget them.
+          clearSession()
           setPlayerId(null)
         } else {
-          setPlayerId(stored)
-          if (data?.name) setGuestName(data.name)
+          // Found (or offline - trust the device). Ask for one tap to log back in.
+          const name = data?.name || loadSession().name || ''
+          if (data?.name) saveSession(stored, data.name)
+          if (name) setGuestName(name)
+          setResumeFor({ id: stored, name })
         }
       })
+      .catch(() => setResumeFor({ id: stored, name: loadSession().name || '' }))
   }, [])
 
   function joined(id, name) {
-    localStorage.setItem(KEY, id)
+    saveSession(id, name)
+    clearJoinDraft()
     if (name) setGuestName(name)
     setShowWaiting(true)
     setTimeout(() => {
@@ -70,18 +73,34 @@ function Main() {
     }, 100)
   }
 
+  function resume() {
+    setPlayerId(resumeFor.id)
+    setResumeFor(null)
+  }
+
+  function notMe() {
+    clearSession()
+    setResumeFor(null)
+    setGuestName('')
+    setPlayerId(null)
+  }
+
   function handleWaitingReady() {
     setShowWaiting(false)
   }
 
   function leave() {
-    localStorage.removeItem(KEY)
+    clearSession()
     setPlayerId(null)
     setJoining(false)
     setDeepLink(null)
     setShowWaiting(false)
     setGuestName('')
     window.history.replaceState(null, '', window.location.pathname)
+  }
+
+  if (resumeFor) {
+    return <ResumeScreen name={resumeFor.name} onContinue={resume} onNotMe={notMe} />
   }
 
   if (playerId === undefined) {
@@ -141,5 +160,36 @@ function Main() {
         <Shell playerId={playerId} onLeave={leave} initialProfile={deepLink} />
       </motion.div>
     </AnimatePresence>
+  )
+}
+
+function ResumeScreen({ name, onContinue, onNotMe }) {
+  return (
+    <div className="join-screen-container resume-screen">
+      <motion.div
+        className="resume-inner"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <header className="join-brand-header">
+          <span className="brand-presents-text">PGLA PRESENTS</span>
+          <h1 className="brand-title-gold">SeshMas</h1>
+          <div className="brand-gold-divider" />
+          <p className="brand-tagline-text">Welcome back</p>
+        </header>
+
+        <div className="form-section-card luxury-card resume-card">
+          <p className="section-subtext">You&apos;re still on the guest list</p>
+          <h2 className="section-heading resume-name">{name || 'Guest'}</h2>
+          <button type="button" className="btn-luxury-gold" onClick={onContinue} autoFocus>
+            LOG BACK IN AS {(name || 'GUEST').toUpperCase()} →
+          </button>
+          <button type="button" className="link resume-switch" onClick={onNotMe}>
+            Not you? Use a different account
+          </button>
+        </div>
+      </motion.div>
+    </div>
   )
 }

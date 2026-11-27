@@ -249,18 +249,10 @@ button { -webkit-appearance: none; appearance: none; }
   cursor: pointer;
 }
 .tab:active { color: #fff; }
-.tab.active { color: #fff; }
-.tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: 5px;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: var(--dot);
-}
+/* Active tab: gold icon + label, no dot */
+.tab.active { color: var(--gold-light); }
+.tab.active .tab-ico { color: var(--gold); filter: drop-shadow(0 0 6px rgba(221, 168, 58, 0.45)); }
+.tab.active::after { content: none; }
 .tab-ico { position: relative; display: grid; }
 .tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tab-badge {

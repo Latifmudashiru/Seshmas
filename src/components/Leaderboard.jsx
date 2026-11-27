@@ -7,7 +7,9 @@ import { IconTrophy } from './Icons'
 // (view only). Points are admin-only: everyone sees who is on the podium, admins also see the
 // numbers, the teams below the podium and the roster points.
 export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenAdmin }) {
-  const { activeGames = [], status = 'idle', available = false, title } = game || {}
+  const { activeGames = [], nextGame = null, status = 'idle', available = false, title } = game || {}
+  // Guests only get a peek at the next game; admins see the whole line-up.
+  const shownGames = isAdmin ? activeGames : nextGame ? [nextGame] : []
   const running = available && status !== 'idle'
   const currentId = running ? game.state?.game_id : null
   const teams = teamsState?.teams || []
@@ -16,7 +18,7 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
   const restTeams = sortedTeams.slice(3)
 
   return (
-    <section className="screen">
+    <section className="screen games-screen">
       <header className="screen-head">
         <h1 className="screen-title-serif">Tournament Games</h1>
         <p>What&apos;s on tonight. The admins start each round and every phone follows along.</p>
@@ -85,7 +87,7 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
 
       {/* Full roster breakdown (admin only) */}
       {isAdmin && sortedTeams.length > 0 && (
-        <div className="team-standings-card luxury-card" style={{ marginBottom: 14 }}>
+        <div className="team-standings-card luxury-card">
           <div className="team-standings-head">
             <IconTrophy size={18} />
             <span className="brand-presents-text" style={{ fontSize: '11px' }}>
@@ -113,25 +115,29 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
       {/* Games list (view only) */}
       <div className="games-timeline-container">
         <div className="timeline-intro luxury-card">
-          <span className="brand-presents-text">GALA ITINERARY</span>
+          <span className="brand-presents-text">{isAdmin ? 'GALA ITINERARY' : 'COMING UP'}</span>
           <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', color: 'var(--gold-light)' }}>
-            Games tonight
+            {isAdmin ? 'Games tonight' : 'Next game'}
           </h3>
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: 4 }}>
             Teams compete across the evening. The losing team draws the forfeit.
           </p>
         </div>
 
-        {activeGames.length === 0 ? (
-          <p className="muted center pad">The admins haven&apos;t announced any games yet.</p>
+        {shownGames.length === 0 ? (
+          <p className="muted center games-empty">
+            {isAdmin || activeGames.length === 0
+              ? 'The admins haven’t announced any games yet.'
+              : 'That’s every game for tonight. Keep the party going!'}
+          </p>
         ) : (
           <div className="timeline-cards-list">
-            {activeGames.map((g, i) => {
+            {shownGames.map((g, i) => {
               const isCurrent = currentId === g.id
               return (
                 <div key={g.id} className={`timeline-game-card luxury-card ${isCurrent ? 'live-border' : ''}`}>
                   <div className="game-card-top-row">
-                    <span className="game-round-pill">GAME {String(i + 1).padStart(2, '0')}</span>
+                    <span className="game-round-pill">{isAdmin ? `GAME ${String(i + 1).padStart(2, '0')}` : 'UP NEXT'}</span>
                     {isCurrent && <span className="game-status-pill live">LIVE NOW</span>}
                   </div>
                   <h3 className="game-card-title">{g.title}</h3>

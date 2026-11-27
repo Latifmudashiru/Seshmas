@@ -372,3 +372,10 @@ begin
   alter table game_state add constraint game_state_tv_view_check check (tv_view in ('auto','lobby','teams','quiz'));
 exception when duplicate_object then null;
 end $$;
+
+-- =====================================================================================
+-- PART 8: NEXT GAME TIME
+-- When the next game starts (set by an admin). Guests see a countdown to it on the Party tab.
+-- Cleared automatically when a round's countdown begins.
+-- =====================================================================================
+alter table game_state add column if not exists next_game_at timestamptz;

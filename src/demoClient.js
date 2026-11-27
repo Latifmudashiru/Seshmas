@@ -45,6 +45,7 @@ const newGameState = (nowIso) => ({
   countdown_s: 10,
   started_at: null,
   tv_view: 'auto',
+  next_game_at: null,
   version: 0,
   updated_at: nowIso,
 })

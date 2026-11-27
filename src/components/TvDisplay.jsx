@@ -350,7 +350,7 @@ function Lobby({ guestCount, games, size }) {
         <h1 className="tv-brand">SeshMas</h1>
         <p className="tv-tagline">The Christmas Party</p>
         <div className="tv-games">
-          <h2 className="tv-panel-title">Games tonight</h2>
+          <h2 className="tv-panel-title">Up next</h2>
           {games.length === 0 ? (
             <p className="tv-muted">Games will be announced soon</p>
           ) : (
@@ -470,7 +470,7 @@ export default function TvDisplay() {
   else if (screen === 'quiz') body = <QuizScreen quiz={quiz} />
   else if (screen === 'teams') body = <TeamStandings teams={teams} />
   else if (screen === 'quizboard') body = <QuizBoard rows={quizBoard} />
-  else body = <Lobby guestCount={players.length} games={game.activeGames} size={size} />
+  else body = <Lobby guestCount={players.length} games={game.nextGame ? [game.nextGame] : []} size={size} />
 
   // a new screen (or question) fades in
   const key = screen === 'quiz' ? `quiz-${quiz.status}-${quiz.questionNumber}` : screen

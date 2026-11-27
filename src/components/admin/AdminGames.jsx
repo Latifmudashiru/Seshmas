@@ -175,13 +175,141 @@ function GamesEditor({ game, notify }) {
   )
 }
 
+// ---------- which game guests see as "Up next" ----------
+
+function NextUp({ game, notify }) {
+  const { activeGames, nextGame, playedIds = [], actions, busy } = game
+  const played = new Set(playedIds)
+  const currentId = game.status !== 'idle' ? game.state?.game_id : null
+  const choices = activeGames.filter((g) => !played.has(g.id) && g.id !== currentId)
+  const [saving, setSaving] = useState(null)
+
+  async function choose(g) {
+    if (saving || g.id === nextGame?.id) return
+    setSaving(g.id)
+    const res = await actions.setNext(g.id)
+    setSaving(null)
+    if (res?.error) notify(res.error, true)
+    else notify(`${g.title} is up next`)
+  }
+
+  return (
+    <div className="host-card luxury-card">
+      <div className="section-title-row">
+        <h2 className="dash-section-title">Up next for guests</h2>
+      </div>
+      <NextTime game={game} notify={notify} />
+      {choices.length === 0 ? (
+        <p className="host-note">
+          {activeGames.length === 0 ? 'No active games yet.' : 'Every active game has been played.'}
+        </p>
+      ) : (
+        <>
+          <p className="host-note">Guests only see this one game coming up. Tap a game to make it next.</p>
+          <div className="admin-pick-list" role="radiogroup" aria-label="Up next game">
+            {choices.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                role="radio"
+                aria-checked={nextGame?.id === g.id}
+                className={`admin-pick ${nextGame?.id === g.id ? 'is-picked' : ''}`}
+                onClick={() => choose(g)}
+                disabled={busy || !!saving}
+              >
+                <strong>
+                  {g.title}
+                  {nextGame?.id === g.id ? ' · UP NEXT' : saving === g.id ? ' · saving...' : ''}
+                </strong>
+                <span>{g.description || KIND_LABEL[g.kind]}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+// When the next game starts: guests see a countdown to it on the Party tab.
+const pad2 = (n) => String(n).padStart(2, '0')
+const toTimeInput = (iso) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+function NextTime({ game, notify }) {
+  const { nextGameAt, actions, serverOffsetMs = 0 } = game
+  const [time, setTime] = useState(() => toTimeInput(nextGameAt))
+  const [saving, setSaving] = useState(false)
+
+  async function save(iso, label) {
+    setSaving(true)
+    const res = await actions.setNextAt(iso)
+    setSaving(false)
+    if (res?.error) notify(res.error, true)
+    else {
+      setTime(toTimeInput(iso))
+      notify(label)
+    }
+  }
+
+  const inMinutes = (mins) => {
+    const at = new Date(Date.now() + serverOffsetMs + mins * 60000)
+    save(at.toISOString(), `Next game in ${mins} min`)
+  }
+
+  function atTime() {
+    if (!/^\d{2}:\d{2}$/.test(time)) return notify('Pick a time first.', true)
+    const [h, m] = time.split(':').map(Number)
+    const at = new Date()
+    at.setHours(h, m, 0, 0)
+    // a time earlier than now means after midnight
+    if (at.getTime() < Date.now() + serverOffsetMs - 60000) at.setDate(at.getDate() + 1)
+    save(at.toISOString(), `Next game at ${time}`)
+  }
+
+  return (
+    <div className="admin-field">
+      <span>
+        Starts {nextGameAt ? `at ${toTimeInput(nextGameAt)}` : '— no time set (guests see "Soon")'}
+      </span>
+      <div className="admin-btn-row" style={{ flexWrap: 'wrap' }}>
+        {[5, 10, 15, 30].map((m) => (
+          <button key={m} type="button" className="btn-luxury-outline" disabled={saving} onClick={() => inMinutes(m)}>
+            +{m} min
+          </button>
+        ))}
+      </div>
+      <div className="admin-btn-row">
+        <input
+          className="admin-input"
+          type="time"
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          aria-label="Next game time"
+        />
+        <button type="button" className="btn-luxury-gold" disabled={saving || !time} onClick={atTime}>
+          Set time
+        </button>
+      </div>
+      {nextGameAt && (
+        <button type="button" className="link danger" disabled={saving} onClick={() => save(null, 'Next game time cleared')}>
+          Clear time
+        </button>
+      )}
+    </div>
+  )
+}
+
 // ---------- idle: pick a game + countdown ----------
 
 function StartRound({ game, notify }) {
   const { activeGames, countdownS, actions, busy } = game
   const [pickedId, setPickedId] = useState(null)
   const [secs, setSecs] = useState(String(countdownS))
-  const picked = activeGames.find((g) => g.id === pickedId) || activeGames[0] || null
+  const picked = activeGames.find((g) => g.id === pickedId) || game.nextGame || activeGames[0] || null
 
   async function start() {
     if (!picked) return
@@ -501,6 +629,7 @@ export default function AdminGames({ game, quiz, teamsState, players, notify, on
         )}
       </div>
 
+      <NextUp game={game} notify={notify} />
       {status === 'idle' && <StartRound game={game} notify={notify} />}
       {status === 'live' && (
         <EndRound

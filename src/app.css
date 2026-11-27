@@ -1382,11 +1382,24 @@
 
 .vip-pass-footer {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding-top: 16px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 4px;
+  padding-top: 18px;
   border-top: 1px solid var(--border-subtle);
   text-align: center;
+}
+
+.vip-pass-footer > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 8px;
+}
+
+.vip-pass-footer > div + div {
+  border-left: 1px solid var(--border-subtle);
 }
 
 .vip-pass-label {
@@ -1395,12 +1408,15 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--text-tertiary);
-  margin-bottom: 2px;
 }
 
 .vip-pass-val {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-heading);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -3401,4 +3417,83 @@
   font-size: 12px;
   color: #FFA5B2;
   line-height: 1.4;
+}
+
+/* Games tab: even breathing room between the stacked cards */
+.games-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.games-screen > .screen-head {
+  margin-bottom: 4px;
+}
+.games-screen > .luxury-card,
+.games-screen > .games-timeline-container {
+  margin: 0;
+}
+.games-screen .timeline-game-card {
+  padding: 18px;
+  gap: 10px;
+}
+.games-screen .timeline-game-card .quiz-card-btn {
+  margin-top: 6px;
+}
+.games-screen .timeline-intro {
+  margin-bottom: 12px;
+}
+.games-screen .games-empty {
+  padding: 20px 8px;
+  margin: 0;
+}
+
+/* Topbar: "PGLA PRESENTS" is exactly as wide as the "SeshMas" word under it */
+.topbar-brand-wrap {
+  display: inline-grid;
+  justify-items: stretch;
+}
+.topbar-presents {
+  /* width 0 + min-width 100%: takes the logo's width without widening it */
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-align: justify;
+  text-align-last: justify;
+}
+
+/* "Log back in as <name>" screen after a refresh */
+.resume-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.resume-inner {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.resume-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  text-align: center;
+  padding: 24px 20px;
+}
+.resume-name {
+  font-size: 26px;
+  margin: 0 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.resume-switch {
+  align-self: center;
+  font-size: 13px;
+  color: var(--text-secondary);
 }

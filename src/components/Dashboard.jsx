@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { IconTeams, IconGuests, IconQR, IconShot, IconTrophy } from './Icons'
 
 export default function Dashboard({ guestName, guestCount, onNavigate, teamsState, isAdmin = false, onOpenAdmin, game }) {
   const myTeam = teamsState?.myTeam
-  const onTeam = Math.max(0, (teamsState?.playerCount || 0) - (teamsState?.unassigned?.length || 0))
-  const activeGames = game?.activeGames || []
+  const allGames = game?.activeGames || []
+  // Guests only see the next game; admins see the whole line-up.
+  const activeGames = isAdmin ? allGames : game?.nextGame ? [game.nextGame] : []
   const running = game?.available && game.status !== 'idle'
   const currentGame = running ? game.title || 'Game on' : 'Lobby'
 
@@ -73,16 +75,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
             <span className="metric-arrow">Guest List →</span>
           </div>
 
-          <div
-            className="metric-card luxury-card"
-            onClick={() => onNavigate('teams')}
-            role="button"
-            tabIndex={0}
-          >
-            <span className="metric-num-emerald">{onTeam}</span>
-            <span className="metric-label">On a Team</span>
-            <span className="metric-arrow">Rosters →</span>
-          </div>
+          <NextGameMetric game={game} running={running} onOpen={() => onNavigate('board')} />
         </div>
       </div>
 
@@ -150,14 +143,18 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
       {/* SECTION 4: Games tonight (view only) */}
       <div className="dash-section-wrap">
         <div className="section-title-row">
-          <h2 className="dash-section-title">Games tonight</h2>
-          <span className="section-caption-tag">{activeGames.length} games</span>
+          <h2 className="dash-section-title">{isAdmin ? 'Games tonight' : 'Up next'}</h2>
+          {isAdmin && <span className="section-caption-tag">{activeGames.length} games</span>}
         </div>
 
         {activeGames.length === 0 ? (
           <div className="dash-games-empty luxury-card">
             <IconTrophy size={18} />
-            <span>The admins haven&apos;t announced any games yet.</span>
+            <span>
+              {isAdmin || allGames.length === 0
+                ? 'The admins haven’t announced any games yet.'
+                : 'That’s every game for tonight. Keep the party going!'}
+            </span>
           </div>
         ) : (
           <ul className="dash-games-list">
@@ -236,5 +233,60 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
         <span>PRESENTED BY PGLA · PRIVATE SOCIAL EXPERIENCE</span>
       </footer>
     </section>
+  )
+}
+
+// "Time till next game" tile: counts down to the time an admin set, links to the Games tab.
+function formatLeft(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const sec = total % 60
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
+  return `${m}:${String(sec).padStart(2, '0')}`
+}
+
+function NextGameMetric({ game, running, onOpen }) {
+  const at = game?.nextGameAt ? Date.parse(game.nextGameAt) : null
+  const offset = game?.serverOffsetMs || 0
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!at || running) return undefined
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [at, running])
+
+  const left = at ? at - (now + offset) : null
+  let value
+  let label
+  if (running) {
+    value = 'LIVE'
+    label = 'Game on now'
+  } else if (left == null) {
+    value = 'Soon'
+    label = 'Till Next Game'
+  } else if (left <= 0) {
+    value = 'Now'
+    label = 'Next game any second'
+  } else {
+    value = formatLeft(left)
+    label = 'Till Next Game'
+  }
+
+  return (
+    <div
+      className="metric-card luxury-card"
+      onClick={onOpen}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
+      role="button"
+      tabIndex={0}
+    >
+      <span className="metric-num-emerald" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+      <span className="metric-label">{label}</span>
+      <span className="metric-arrow" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {game?.nextGame && !running ? `${game.nextGame.title} →` : 'Games →'}
+      </span>
+    </div>
   )
 }

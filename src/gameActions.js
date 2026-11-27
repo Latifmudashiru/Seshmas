@@ -113,6 +113,7 @@ export async function startCountdown(client, state, game, seconds) {
       round_id: roundId,
       countdown_s: clampCountdown(seconds),
       started_at: startedAt,
+      next_game_at: null, // the scheduled time is used up once the game actually starts
     })
     if (!res.applied) await client.from('game_rounds').delete().eq('id', roundId)
     return { error: res.error, applied: res.applied, roundId: res.applied ? roundId : null }
@@ -127,6 +128,17 @@ export async function setTvView(client, view) {
   try {
     if (!['auto', 'lobby', 'teams', 'quiz'].includes(view)) return { error: 'Unknown TV view.' }
     const { error } = await client.from('game_state').update({ tv_view: view }).eq('id', GAME_STATE_ID)
+    return { error: msg(error) }
+  } catch (e) {
+    return { error: msg(e) }
+  }
+}
+
+// When the next game starts (ISO string) or null to clear it. A plain write like setTvView.
+export async function setNextGameAt(client, iso) {
+  try {
+    if (iso != null && Number.isNaN(Date.parse(iso))) return { error: 'That time is not valid.' }
+    const { error } = await client.from('game_state').update({ next_game_at: iso }).eq('id', GAME_STATE_ID)
     return { error: msg(error) }
   } catch (e) {
     return { error: msg(e) }
@@ -258,6 +270,22 @@ export async function updateGame(client, id, input) {
     if ('active' in input) patch.active = !!input.active
     const { error } = await client.from('games').update(patch).eq('id', id)
     return { error: dupMsg(error) }
+  } catch (e) {
+    return { error: msg(e) }
+  }
+}
+
+// "Up next" is the first unplayed active game in catalogue order, so making a game next just
+// moves it to the front of the list.
+export async function setNextGame(client, id, games) {
+  try {
+    const minPos = games && games.length ? Math.min(...games.map((g) => g.position ?? 0)) : 0
+    const me = (games || []).find((g) => g.id === id)
+    if (me && (me.position ?? 0) === minPos && games.filter((g) => (g.position ?? 0) === minPos).length === 1) {
+      return { error: null }
+    }
+    const { error } = await client.from('games').update({ position: minPos - 1 }).eq('id', id)
+    return { error: msg(error) }
   } catch (e) {
     return { error: msg(e) }
   }
