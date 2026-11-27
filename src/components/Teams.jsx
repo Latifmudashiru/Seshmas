@@ -3,22 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from './Avatar'
 import { IconShot } from './Icons'
 
+// Enter / Space activate a div that acts as a button.
+const onKey = (fn) => (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    fn()
+  }
+}
+
 export default function Teams({ teamsState, onOpenProfile }) {
-  const { teams, myTeam, me, joinTeam, setDedicatedDrinker, claimForfeitShot } = teamsState
+  const { teams, myTeam, me, setDedicatedDrinker, claimForfeitShot } = teamsState
   const [selectedTeamId, setSelectedTeamId] = useState(null)
   const [actionMsg, setActionMsg] = useState('')
   const [shotAnimating, setShotAnimating] = useState(false)
-
-  async function handleJoin(teamId) {
-    setActionMsg('')
-    const { error } = await joinTeam(teamId)
-    if (error) {
-      setActionMsg(error)
-    } else {
-      setActionMsg('Team updated successfully.')
-      setTimeout(() => setActionMsg(''), 2500)
-    }
-  }
 
   async function handleDrinkerAssignment(teamId, memberId) {
     const { error } = await setDedicatedDrinker(teamId, memberId)
@@ -30,10 +27,10 @@ export default function Teams({ teamsState, onOpenProfile }) {
 
   async function handleTakeShot() {
     setShotAnimating(true)
-    await claimForfeitShot('Forfeit Redemption')
+    const { error } = await claimForfeitShot('Forfeit Redemption')
     setTimeout(() => {
       setShotAnimating(false)
-      setActionMsg('Shot claimed! +2 points added to your team.')
+      setActionMsg(error ? "Couldn't record your shot. Try again." : 'Shot claimed! +2 points added to your team.')
       setTimeout(() => setActionMsg(''), 3000)
     }, 800)
   }
@@ -44,10 +41,10 @@ export default function Teams({ teamsState, onOpenProfile }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h1 className="screen-title-serif">Teams & Rosters</h1>
           <span className="live on" style={{ fontSize: '11px', letterSpacing: '0.06em' }}>
-            <i className="live-dot" /> 4 TEAMS
+            <i className="live-dot" /> {teams.length} TEAMS
           </span>
         </div>
-        <p>Choose your alliance. Compete for the crown and drink for redemption.</p>
+        <p>Teams are shuffled by the host. Compete for the crown and drink for redemption.</p>
       </header>
 
       {/* Notification Banner */}
@@ -115,7 +112,7 @@ export default function Teams({ teamsState, onOpenProfile }) {
       ) : (
         <div className="no-team-nudge luxury-card">
           <strong>You have not joined a team yet</strong>
-          <p>Choose an available team below with an open roster slot.</p>
+          <p>The host will shuffle everyone into teams soon.</p>
         </div>
       )}
 
@@ -161,7 +158,7 @@ export default function Teams({ teamsState, onOpenProfile }) {
                   <div
                     className="capacity-bar-fill"
                     style={{
-                      width: `${(team.memberCount / team.maxMembers) * 100}%`,
+                      width: `${Math.min(100, (team.memberCount / (team.maxMembers || 1)) * 100)}%`,
                       backgroundColor: team.color,
                     }}
                   />
@@ -185,6 +182,7 @@ export default function Teams({ teamsState, onOpenProfile }) {
                   <button
                     type="button"
                     className="roster-toggle-btn"
+                    aria-expanded={isSelected}
                     onClick={() => setSelectedTeamId(isSelected ? null : team.id)}
                   >
                     {isSelected ? 'Hide Roster' : 'View Members'}
@@ -199,8 +197,10 @@ export default function Teams({ teamsState, onOpenProfile }) {
                         key={m.id}
                         className="roster-avatar-chip"
                         onClick={() => onOpenProfile(m.id)}
+                        onKeyDown={onKey(() => onOpenProfile(m.id))}
                         role="button"
                         tabIndex={0}
+                        aria-label={`${m.name}, ${m.points} points`}
                         title={`${m.name} (${m.points} pts)`}
                       >
                         <Avatar player={m} size={34} />
@@ -208,7 +208,7 @@ export default function Teams({ teamsState, onOpenProfile }) {
                       </div>
                     ))
                   ) : (
-                    <span className="empty-roster-msg">No members yet. Be the first to join!</span>
+                    <span className="empty-roster-msg">No members yet.</span>
                   )}
                 </div>
 
@@ -225,6 +225,7 @@ export default function Teams({ teamsState, onOpenProfile }) {
                         <div
                           className="member-id-part"
                           onClick={() => onOpenProfile(m.id)}
+                          onKeyDown={onKey(() => onOpenProfile(m.id))}
                           role="button"
                           tabIndex={0}
                         >
@@ -252,23 +253,13 @@ export default function Teams({ teamsState, onOpenProfile }) {
                 )}
               </div>
 
-              {/* Join Team Button */}
-              <div className="team-action-row">
-                {hasJoined ? (
+              {hasJoined && (
+                <div className="team-action-row">
                   <button type="button" className="btn-team-joined" disabled>
                     ✓ ASSIGNED TO THIS TEAM
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn-team-select"
-                    disabled={team.isFull}
-                    onClick={() => handleJoin(team.id)}
-                  >
-                    {team.isFull ? 'TEAM AT CAPACITY (6/6)' : `JOIN ${team.name.toUpperCase()}`}
-                  </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           )
         })}

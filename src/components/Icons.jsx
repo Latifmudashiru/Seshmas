@@ -99,6 +99,24 @@ export const IconEdit = make(
   </>,
 )
 
+// Speech bubble with a question mark (Sesh Quiz)
+export const IconQuiz = make(
+  <>
+    <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11.5L7 19.8V16h-.5A2.5 2.5 0 0 1 4 13.5z" />
+    <path d="M9.6 8.9a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1 .8-1 1.4" />
+    <path d="M12 14.3h.01" />
+  </>,
+)
+
+export const IconKey = make(
+  <>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M10.8 12.2L20 3" />
+    <path d="M16.5 6.5l3 3" />
+    <path d="M13.5 9.5l2 2" />
+  </>,
+)
+
 export const IconBack = make(<path d="M15 5l-7 7 7 7" />, { strokeWidth: 2.2 })
 export const IconSend = make(<path d="M4.5 12l15-7-5.5 15-2.6-6.4zM11.4 13.6L19.5 5" />, { strokeWidth: 2 })
 export const IconSearch = make(

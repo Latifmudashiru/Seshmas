@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useStandings } from '../useStandings'
 import Avatar from './Avatar'
+import HostAccess from './HostAccess'
 import { IconLogout, IconEdit, IconInstagram, IconExternal } from './Icons'
 import { supabase } from '../supabase'
 import { normalizeHandle } from '../socials'
 
-export default function MyQR({ playerId, onLeave, teamsState }) {
+export default function MyQR({ playerId, onLeave, teamsState, onOpenHost }) {
   const { ranked } = useStandings()
   const me = ranked.find((p) => p.id === playerId)
   const myTeam = teamsState?.myTeam
@@ -18,22 +19,26 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
   })
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
-  useEffect(() => {
-    if (me) {
-      setForm({
-        name: me.name || '',
-        instagram: me.instagram || '',
-      })
-    }
-  }, [me])
+  // Re-sync the form when the saved name / instagram change. Compare primitive values, not `me`:
+  // useStandings builds fresh row objects on every render, so an effect keyed on [me] reset the
+  // form (and re-rendered) on every render, wiping whatever the guest was typing.
+  const meName = me?.name || ''
+  const meInstagram = me?.instagram || ''
+  const [synced, setSynced] = useState({ name: meName, instagram: meInstagram })
+  if (synced.name !== meName || synced.instagram !== meInstagram) {
+    setSynced({ name: meName, instagram: meInstagram })
+    setForm({ name: meName, instagram: meInstagram })
+  }
 
   async function handleSave(e) {
     e.preventDefault()
     if (!form.name.trim()) return
 
     setSaving(true)
-    await supabase
+    setSaveError('')
+    const { error } = await supabase
       .from('players')
       .update({
         name: form.name.trim(),
@@ -42,6 +47,10 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
       .eq('id', playerId)
 
     setSaving(false)
+    if (error) {
+      setSaveError(error.message || 'Could not save your pass. Try again.')
+      return
+    }
     setSaveSuccess(true)
     setIsEditing(false)
     setTimeout(() => setSaveSuccess(false), 2500)
@@ -59,6 +68,7 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
           <button
             type="button"
             className="btn-luxury-outline"
+            aria-expanded={isEditing}
             onClick={() => setIsEditing(!isEditing)}
           >
             <IconEdit size={14} />
@@ -154,14 +164,20 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
       {/* Edit Form */}
       {isEditing && (
         <form className="profile-edit-card luxury-card" onSubmit={handleSave}>
+          {saveError && (
+            <div className="join-error-banner" role="alert" style={{ marginBottom: 12 }}>
+              {saveError}
+            </div>
+          )}
           <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', marginBottom: 16 }}>
             Update Your Pass
           </h3>
 
           <div className="input-group" style={{ marginBottom: 14 }}>
-            <label className="input-label">Display Name</label>
+            <label className="input-label" htmlFor="myqr-name">Display Name</label>
             <div className="input-field">
               <input
+                id="myqr-name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Your name"
@@ -171,12 +187,13 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
           </div>
 
           <div className="input-group" style={{ marginBottom: 18 }}>
-            <label className="input-label">
+            <label className="input-label" htmlFor="myqr-instagram">
               <IconInstagram size={15} /> Instagram Username
             </label>
             <div className="input-field">
               <span className="input-prefix">@</span>
               <input
+                id="myqr-instagram"
                 value={form.instagram}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 placeholder="your.instagram"
@@ -193,9 +210,12 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
         </form>
       )}
 
+      {/* Host access: secret host code unlocks host controls on this device */}
+      <HostAccess onOpenHost={onOpenHost} />
+
       {/* Sign Out Action */}
       <p className="center footer-action">
-        <button className="link danger" onClick={onLeave}>
+        <button type="button" className="link danger" onClick={onLeave}>
           <IconLogout size={16} /> Sign Out / Switch Attendee
         </button>
       </p>

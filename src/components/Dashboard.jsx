@@ -1,8 +1,17 @@
 import { motion } from 'framer-motion'
-import { IconTeams, IconTrophy, IconGuests, IconQR, IconShot } from './Icons'
+import { IconTeams, IconTrophy, IconGuests, IconQR, IconShot, IconQuiz } from './Icons'
 
-export default function Dashboard({ guestName, guestCount, onlineCount, onNavigate, teamsState }) {
+function quizSubtitle(s) {
+  if (!s || !s.available) return 'Coming soon'
+  const of = s.runQuestionCount || s.questionCount
+  if (s.status === 'question' || s.status === 'reveal') return `Live now · Question ${s.questionNumber} of ${of}`
+  if (s.status === 'finished') return 'Results are in'
+  return 'Live trivia on your phone · waiting for the host'
+}
+
+export default function Dashboard({ guestName, guestCount, onlineCount, onNavigate, teamsState, isHost = false, onOpenHost, quizSummary = null, onOpenQuiz }) {
   const myTeam = teamsState?.myTeam
+  const quizLive = !!quizSummary?.available && (quizSummary.status === 'question' || quizSummary.status === 'reveal')
 
   return (
     <section className="dashboard-view">
@@ -37,6 +46,23 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
           </div>
         </div>
       </motion.div>
+
+      {/* Host-only controls shortcut */}
+      {isHost && (
+        <div className="host-dash-card luxury-card">
+          <span className="brand-presents-text">HOST MODE</span>
+          <h2 className="host-dash-title">Host Controls</h2>
+          <p className="host-dash-text">Shuffle teams, add late arrivals and run the Sesh Quiz.</p>
+          <button
+            type="button"
+            className="btn-luxury-outline"
+            style={{ width: '100%' }}
+            onClick={onOpenHost}
+          >
+            Open host controls
+          </button>
+        </div>
+      )}
 
       {/* SECTION 2: Party Overview Metrics */}
       <div className="dash-section-wrap">
@@ -119,12 +145,12 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
             tabIndex={0}
           >
             <div>
-              <strong style={{ fontSize: '15px', color: 'var(--gold-light)' }}>Join a SeshMas Team</strong>
+              <strong style={{ fontSize: '15px', color: 'var(--gold-light)' }}>Teams Are Coming</strong>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Pick an alliance to play tournament games and compete for the crown.
+                The host will shuffle every guest into one of the 4 teams. Peek the rosters meanwhile.
               </p>
             </div>
-            <span className="btn-luxury-outline" style={{ flex: 'none' }}>Choose Team →</span>
+            <span className="btn-luxury-outline" style={{ flex: 'none' }}>View Teams →</span>
           </div>
         )}
       </div>
@@ -137,6 +163,28 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
 
         <div className="dash-quick-nav-grid">
           <div
+            className="quick-nav-box quick-nav-quiz luxury-card"
+            onClick={() => onOpenQuiz?.()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onOpenQuiz?.()
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            <div className="quick-nav-icon-wrap">
+              <IconQuiz size={20} />
+            </div>
+            <div className="quick-nav-text">
+              <strong>Sesh Quiz</strong>
+              <span>{quizSubtitle(quizSummary)}</span>
+            </div>
+            {quizLive && <span className="game-status-pill live quick-nav-quiz-pill">LIVE</span>}
+          </div>
+
+          <div
             className="quick-nav-box luxury-card"
             onClick={() => onNavigate('teams')}
             role="button"
@@ -147,7 +195,7 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
             </div>
             <div className="quick-nav-text">
               <strong>Teams & Rosters</strong>
-              <span>Roster limit 6/6 per team</span>
+              <span>4 teams · shuffled by the host</span>
             </div>
           </div>
 

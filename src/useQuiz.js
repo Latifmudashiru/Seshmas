@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { supabase } from './supabase'
+import { useLive } from './useLive'
+import { useQuestionClock } from './useQuestionClock'
+import {
+  addQuestion,
+  deleteQuestion,
+  endQuiz,
+  fetchAnswers,
+  fetchQuestions,
+  fetchQuizState,
+  loadSampleQuestions,
+  moveQuestion,
+  nextQuestion,
+  resetQuiz,
+  revealQuestion,
+  startQuiz,
+  submitAnswer,
+  updateQuestion,
+} from './quizActions'
+import { countedQuestionIds, optionCounts, quizStandings } from './quizLogic'
+
+const LIVE_POLL_MS = 5000 // quiz_state while a question/reveal is on screen
+const IDLE_POLL_MS = 15000 // safety net when realtime silently drops
+const ANSWER_POLL_MS = 4000 // host only, while a question is open
+const ANSWER_THROTTLE_MS = 500 // collapse a burst of realtime answer events into one fetch
+const LOCKED_MSG = 'Editing is locked while the quiz is running.'
+
+// Runs ONCE in Shell. Owns quiz_state, quiz_questions and the answers of the current run, and
+// exposes derived values plus stable `actions`. Players come from the caller (their rows carry
+// big base64 selfies, so we never fetch them here).
+export function useQuiz({ playerId, players, isHost }) {
+  const [state, setState] = useState(null)
+  const [questions, setQuestions] = useState([])
+  const [answers, setAnswers] = useState([])
+  const [available, setAvailable] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [pending, setPending] = useState(null) // optimistic local answer { runId, questionId, choice, msTaken }
+  const [busy, setBusy] = useState(false)
+  const [lastError, setLastError] = useState(null)
+
+  // latest values for callbacks that useLive captured at mount
+  const stateRef = useRef(null)
+  const questionsRef = useRef([])
+  const runIdRef = useRef(null)
+  const statusRef = useRef('idle')
+  const pendingRef = useRef(null)
+  const busyRef = useRef(false)
+  const isHostRef = useRef(isHost)
+  const stateSeq = useRef({ issued: 0, applied: 0 })
+  const answersSeq = useRef({ issued: 0, applied: 0 })
+  const answersTimer = useRef(null)
+
+  useEffect(() => {
+    isHostRef.current = isHost
+  }, [isHost])
+
+  // ---------- fetchers ----------
+
+  const loadAnswers = useCallback(async (runId) => {
+    if (!runId) return
+    const seq = answersSeq.current
+    const mine = ++seq.issued
+    const res = await fetchAnswers(supabase, runId)
+    if (res.error || runIdRef.current !== runId || mine < seq.applied) return
+    seq.applied = mine
+    setAnswers(res.data)
+  }, [])
+
+  const loadState = useCallback(async () => {
+    const seq = stateSeq.current
+    const mine = ++seq.issued
+    const res = await fetchQuizState(supabase)
+    if (mine < seq.applied) return null // a newer response already landed
+    seq.applied = mine
+    if (res.error || !res.data) {
+      setLoaded(true)
+      // a network blip after we already had a row: keep showing it and let the next poll recover
+      if (res.error && stateRef.current) return null
+      // otherwise the tables are missing (PART 4 not run) or the row is gone
+      setAvailable(false)
+      return null
+    }
+    const row = res.data
+    const prevStatus = statusRef.current
+    const prevRun = runIdRef.current
+    const nextRun = row.run_id || null
+    stateRef.current = row
+    statusRef.current = row.status || 'idle'
+    setState(row)
+    setAvailable(true)
+    setLoaded(true)
+    if (prevRun !== nextRun) {
+      // new run: drop the old run's answers right away and fetch the new ones here (not in an effect)
+      runIdRef.current = nextRun
+      answersSeq.current.applied = answersSeq.current.issued
+      setAnswers([])
+      setPending(null)
+      pendingRef.current = null
+      if (nextRun) loadAnswers(nextRun)
+    } else if (nextRun && prevStatus !== statusRef.current) {
+      loadAnswers(nextRun) // e.g. question -> reveal: everyone needs the final answers
+    }
+    return row
+  }, [loadAnswers])
+
+  const loadQuestions = useCallback(async () => {
+    const res = await fetchQuestions(supabase)
+    if (res.error) return
+    questionsRef.current = res.data
+    setQuestions(res.data)
+  }, [])
+
+  // realtime answer events arrive once per guest: coalesce them
+  const scheduleAnswers = useCallback(() => {
+    if (answersTimer.current) return
+    answersTimer.current = setTimeout(() => {
+      answersTimer.current = null
+      loadAnswers(runIdRef.current)
+    }, ANSWER_THROTTLE_MS)
+  }, [loadAnswers])
+
+  useEffect(
+    () => () => {
+      clearTimeout(answersTimer.current)
+      answersTimer.current = null
+    },
+    [],
+  )
+
+  useLive(['quiz_state'], loadState)
+  useLive(['quiz_questions'], loadQuestions)
+  useLive(['quiz_answers'], scheduleAnswers)
+
+  // ---------- resilience: phones drop realtime when the screen locks ----------
+
+  useEffect(() => {
+    const refetchAll = () => {
+      loadState()
+      loadQuestions()
+      loadAnswers(runIdRef.current)
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refetchAll()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', refetchAll)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', refetchAll)
+    }
+  }, [loadState, loadQuestions, loadAnswers])
+
+  const status = state?.status || 'idle'
+  const isLive = status === 'question' || status === 'reveal'
+
+  useEffect(() => {
+    const id = setInterval(loadState, isLive ? LIVE_POLL_MS : IDLE_POLL_MS)
+    return () => clearInterval(id)
+  }, [isLive, loadState])
+
+  useEffect(() => {
+    if (!isHost || status !== 'question') return undefined
+    const id = setInterval(() => loadAnswers(runIdRef.current), ANSWER_POLL_MS)
+    return () => clearInterval(id)
+  }, [isHost, status, loadAnswers])
+
+  // ---------- derived ----------
+
+  const questionsById = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions])
+  const runId = state?.run_id || null
+  const currentQuestionId = state?.current_question_id || null
+  const currentQuestion = (currentQuestionId && questionsById.get(currentQuestionId)) || null
+  const questionNumber = Number(state?.question_number) || 0
+  const runQuestionCount = Array.isArray(state?.question_ids) ? state.question_ids.length : 0
+
+  const currentAnswers = useMemo(
+    () => answers.filter((a) => a.run_id === runId && a.question_id === currentQuestionId),
+    [answers, runId, currentQuestionId],
+  )
+
+  const myAnswer = useMemo(() => {
+    const server = playerId ? currentAnswers.find((a) => a.player_id === playerId) : null
+    if (server) return server
+    if (pending && pending.runId === runId && pending.questionId === currentQuestionId) {
+      return {
+        run_id: pending.runId,
+        question_id: pending.questionId,
+        player_id: playerId,
+        choice: pending.choice,
+        ms_taken: pending.msTaken,
+        pending: true,
+      }
+    }
+    return null
+  }, [currentAnswers, pending, playerId, runId, currentQuestionId])
+
+  const answeredCount = currentAnswers.length
+  const playerList = players || []
+  // the host device is the controller and does not answer
+  const totalPlayers = Math.max(0, playerList.length - (isHost && playerList.some((p) => p.id === playerId) ? 1 : 0))
+
+  const standings = quizStandings(answers, questionsById, countedQuestionIds(state), playerList)
+  const myStanding = standings.find((s) => s.player_id === playerId) || null
+  const currentOptionCounts = useMemo(() => optionCounts(currentAnswers, currentQuestionId), [currentAnswers, currentQuestionId])
+
+  const summary = useMemo(
+    () => ({ available, status, questionNumber, runQuestionCount, questionCount: questions.length }),
+    [available, status, questionNumber, runQuestionCount, questions.length],
+  )
+
+  // ---------- actions ----------
+
+  // One host action at a time. Always refetches what it touched so the acting device updates instantly.
+  const exec = useCallback(async (fn, refetch) => {
+    if (busyRef.current) return { error: null, applied: false, skipped: true }
+    busyRef.current = true
+    setBusy(true)
+    setLastError(null)
+    let res
+    try {
+      res = await fn()
+    } catch (e) {
+      res = { error: e?.message || String(e) }
+    }
+    try {
+      await refetch?.()
+    } catch {
+      // the next poll will catch up
+    }
+    busyRef.current = false
+    setBusy(false)
+    if (res?.error) setLastError(res.error)
+    return res
+  }, [])
+
+  const actions = useMemo(() => {
+    const byId = () => new Map(questionsRef.current.map((q) => [q.id, q]))
+    const refreshState = async () => {
+      await loadState()
+      await loadAnswers(runIdRef.current)
+    }
+    const editLocked = () => {
+      const s = statusRef.current
+      return s === 'question' || s === 'reveal'
+    }
+    const edit = (fn) => {
+      if (editLocked()) {
+        setLastError(LOCKED_MSG)
+        return Promise.resolve({ error: LOCKED_MSG })
+      }
+      return exec(fn, loadQuestions)
+    }
+
+    return {
+      start: () => exec(() => startQuiz(supabase, stateRef.current, questionsRef.current), refreshState),
+      reveal: () => exec(() => revealQuestion(supabase, stateRef.current, byId()), refreshState),
+      next: () => exec(() => nextQuestion(supabase, stateRef.current, byId()), refreshState),
+      end: () => exec(() => endQuiz(supabase, stateRef.current, byId()), refreshState),
+      reset: () => exec(() => resetQuiz(supabase, stateRef.current), refreshState),
+
+      async answer(choice, msTaken) {
+        const st = stateRef.current
+        if (!st || st.status !== 'question' || !playerId) return { error: null, skipped: true }
+        const run = st.run_id
+        const questionId = st.current_question_id
+        const cur = pendingRef.current
+        if (cur && cur.runId === run && cur.questionId === questionId) return { error: null, skipped: true }
+        const mine = { runId: run, questionId, choice, msTaken: Math.max(0, Math.round(Number(msTaken) || 0)) }
+        pendingRef.current = mine
+        setPending(mine) // lock the UI instantly
+        const res = await submitAnswer(supabase, {
+          runId: run,
+          questionId,
+          playerId,
+          choice,
+          msTaken: mine.msTaken,
+        })
+        if (res.error && !res.duplicate) {
+          if (pendingRef.current === mine) {
+            pendingRef.current = null
+            setPending(null) // roll back so the guest can try again
+          }
+          return res
+        }
+        await loadAnswers(run)
+        if (res.duplicate && pendingRef.current === mine) {
+          // the server already had an answer from this device/player: show that one
+          pendingRef.current = null
+          setPending(null)
+        }
+        return res
+      },
+
+      add: (input) => edit(() => addQuestion(supabase, input, questionsRef.current)),
+      update: (id, input) => edit(() => updateQuestion(supabase, id, input)),
+      remove: (id) => edit(() => deleteQuestion(supabase, id)),
+      move: (id, delta) => edit(() => moveQuestion(supabase, questionsRef.current, id, delta)),
+      loadSamples: () => edit(() => loadSampleQuestions(supabase, questionsRef.current)),
+      clearError: () => setLastError(null),
+    }
+  }, [exec, loadState, loadAnswers, loadQuestions, playerId])
+
+  return {
+    loaded,
+    available,
+    state,
+    status,
+    runId,
+    questions, // already sorted by fetchQuestions
+    questionsById,
+    runQuestionCount,
+    questionNumber,
+    currentQuestion,
+    currentAnswers,
+    myAnswer,
+    answeredCount,
+    totalPlayers,
+    standings,
+    myStanding,
+    currentOptionCounts,
+    isLive,
+    summary,
+    busy,
+    lastError,
+    actions,
+  }
+}
+
+// Host devices only: when the question's timer runs out, or everyone has answered, reveal it
+// (after a short beat so guests see "Answer locked"). Runs in Shell so it works wherever the host
+// is in the app. Several hosts doing this at once is safe: the transition is compare-and-set and
+// the awarding is idempotent. Fires at most once per run + question (retries only after a failure).
+export function useQuizAutoReveal(quiz, isHost) {
+  const { status, runId, questionNumber, currentQuestion, answeredCount, totalPlayers, actions, state } = quiz
+  const active = !!isHost && status === 'question'
+  const clock = useQuestionClock(runId, state?.current_question_id || null, currentQuestion?.time_limit_s, active)
+  const everyoneAnswered = totalPlayers > 0 && answeredCount >= totalPlayers
+  const due = active && (clock.expired || everyoneAnswered)
+  const key = `${runId}:${questionNumber}`
+
+  const firedKey = useRef(null)
+  const [attempt, setAttempt] = useState({ key: null, n: 0 })
+  const attempts = attempt.key === key ? attempt.n : 0
+
+  useEffect(() => {
+    if (!due || firedKey.current === key || attempts >= 5) return undefined
+    const t = setTimeout(async () => {
+      firedKey.current = key
+      const res = await actions.reveal()
+      if (res?.error || res?.skipped) {
+        // try again a bit later (network blip, or another action was in flight)
+        firedKey.current = null
+        setAttempt({ key, n: attempts + 1 })
+      }
+    }, attempts === 0 ? 700 : 3000)
+    return () => clearTimeout(t)
+  }, [due, key, attempts, actions])
+}

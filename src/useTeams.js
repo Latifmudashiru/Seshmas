@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
-import { INITIAL_TEAMS } from './mockData'
+import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned } from './teamShuffle'
 
 export function useTeams(playerId) {
   const [teams, setTeams] = useState([])
@@ -16,17 +16,7 @@ export function useTeams(playerId) {
       supabase.from('scores').select('*'),
     ])
 
-    // Fallback if teams table is empty
-    let teamData = tRes.data || []
-    if (!teamData.length) {
-      teamData = INITIAL_TEAMS.map((it) => ({
-        id: it.id,
-        name: it.name,
-        color: it.color,
-        max_members: it.maxMembers,
-        drinker_id: null,
-      }))
-    }
+    const teamData = tRes.data || []
 
     setTeams(teamData)
     setPlayers(pRes.data || [])
@@ -80,30 +70,17 @@ export function useTeams(playerId) {
     }).sort((a, b) => b.totalPoints - a.totalPoints)
   }, [teams, players, playerScores, myTeamId])
 
-  // Join or switch team
-  const joinTeam = useCallback(
-    async (teamId) => {
-      const targetTeam = enrichedTeams.find((t) => t.id === teamId)
-      if (!targetTeam) return { error: 'Team not found' }
-      if (targetTeam.isFull && targetTeam.id !== myTeamId) {
-        return { error: 'This team has reached its capacity limit (6/6).' }
-      }
+  // Players with no team (late joiners), oldest first
+  const unassigned = useMemo(() => {
+    const teamIds = new Set(teams.map((t) => t.id))
+    return players
+      .filter((p) => !p.team_id || !teamIds.has(p.team_id))
+      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+  }, [teams, players])
 
-      const { error } = await supabase
-        .from('players')
-        .update({ team_id: teamId })
-        .eq('id', playerId)
-
-      if (!error) {
-        // If team had no dedicated drinker, automatically assign first joiner
-        if (!targetTeam.drinker_id) {
-          await supabase.from('teams').update({ drinker_id: playerId }).eq('id', teamId)
-        }
-      }
-      return { error }
-    },
-    [enrichedTeams, myTeamId, playerId],
-  )
+  // Host actions (the host UI is gated client-side by useHost)
+  const shuffleTeams = useCallback(() => runShuffleTeams(supabase), [])
+  const assignUnassigned = useCallback(() => runAssignUnassigned(supabase), [])
 
   // Designate dedicated drinker
   const setDedicatedDrinker = useCallback(
@@ -136,7 +113,11 @@ export function useTeams(playerId) {
     myTeam: enrichedTeams.find((t) => t.isMyTeam) || null,
     me,
     loaded,
-    joinTeam,
+    unassigned,
+    playerCount: players.length,
+    teamsReady: teams.length > 0,
+    shuffleTeams,
+    assignUnassigned,
     setDedicatedDrinker,
     claimForfeitShot,
   }

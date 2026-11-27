@@ -1,0 +1,297 @@
+/* ============================================================
+   Host mode + teams UI. All classes prefixed host-.
+   Uses design tokens from design-system.css.
+   ============================================================ */
+
+/* ---------- Top bar chip ---------- */
+.host-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.host-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  position: relative;
+  z-index: 0;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold-light);
+}
+
+/* Visible pill drawn inside the 44px tap area */
+.host-chip::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 26px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-gold);
+  background: rgba(221, 168, 58, 0.1);
+  transition: background 0.15s;
+  z-index: -1;
+}
+
+.host-chip:active::before {
+  background: rgba(221, 168, 58, 0.25);
+}
+
+/* ---------- Dashboard host card ---------- */
+.host-dash-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: var(--border-gold);
+}
+
+.host-dash-title {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--gold-light);
+}
+
+.host-dash-text {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+/* ---------- Shared bits ---------- */
+.host-btn-block {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* ---------- Host panel ---------- */
+.host-body {
+  max-width: 480px;
+  margin: 0 auto;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.host-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.host-card .section-title-row {
+  padding: 0;
+  gap: 8px;
+}
+
+.host-intro {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.host-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+.host-toast {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.host-toast.is-error {
+  background: rgba(200, 30, 50, 0.15);
+  border-color: rgba(200, 30, 50, 0.35);
+  color: #FFA5B2;
+}
+
+.host-team-list,
+.host-person-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.host-team-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.host-team-row:last-child {
+  border-bottom: 0;
+}
+
+.host-team-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.host-team-name {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-team-drinker {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-team-count {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.host-subhead {
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  padding-top: 4px;
+}
+
+.host-person-row {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.host-person-row:active {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.host-person-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.host-quiz-status {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.host-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+}
+
+.host-fineprint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+/* ---------- Host access (My QR) ---------- */
+.host-access-toggle-wrap {
+  margin-top: 20px;
+}
+
+.host-access-card {
+  margin-top: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.host-access-label {
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+.host-access-title {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.host-access-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+.host-access-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.host-access-field .demo-code-pill {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.host-access-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.host-access-card .btn-luxury-gold {
+  min-height: 48px;
+}

@@ -3,11 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useStandings } from '../useStandings'
 import Avatar from './Avatar'
 import TeamModal from './TeamModal'
-import { IconSearch, IconChat, IconTeams, IconShot, IconCheck } from './Icons'
+import { IconSearch, IconTeams, IconShot, IconCheck } from './Icons'
+
+// Enter / Space activate a div that acts as a button.
+const onKey = (fn) => (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    fn()
+  }
+}
 
 export default function Guests({ playerId, onOpenProfile, teamsState }) {
-  const { ranked, loaded } = useStandings()
-  const { teams = [], myTeam, me, joinTeam } = teamsState || {}
+  const { ranked } = useStandings()
+  const { teams = [], myTeam, me } = teamsState || {}
 
   const [q, setQ] = useState('')
   const [sectionTab, setSectionTab] = useState('all') // 'all' | 'teams' | 'online'
@@ -64,7 +72,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
             <i className="live-dot" /> {onlineCount} ACTIVE
           </span>
         </div>
-        <p>Browse party guests, peek team rosters, and choose your tournament alliance.</p>
+        <p>Browse party guests and peek team rosters. Teams are assigned by the host.</p>
       </header>
 
       {/* ======================================================== */}
@@ -78,11 +86,11 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
           transition={{ duration: 0.35 }}
         >
           <div className="banner-glow-tag">
-            <span>⚔️ TOURNAMENT REQUIREMENT</span>
+            <span>TEAM ASSIGNMENT</span>
           </div>
-          <h2 className="banner-callout-title">You Haven't Chosen a Team Yet!</h2>
+          <h2 className="banner-callout-title">Waiting for Your Team</h2>
           <p className="banner-callout-sub">
-            All guests must join one of the 4 party alliances to compete in games, rack up points, and drink for forfeits tonight.
+            The host will shuffle every guest into a team. Your team appears here as soon as it's set.
           </p>
           <button
             type="button"
@@ -90,7 +98,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
             style={{ width: '100%', marginTop: 12 }}
             onClick={() => openTeamPeek(null)}
           >
-            CHOOSE YOUR TEAM NOW →
+            PEEK THE TEAMS →
           </button>
         </motion.div>
       ) : (
@@ -115,7 +123,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
             style={{ fontSize: '12px', padding: '6px 12px' }}
             onClick={() => openTeamPeek(myTeam.id)}
           >
-            <IconTeams size={14} /> Peek / Switch
+            <IconTeams size={14} /> Peek Teams
           </button>
         </div>
       )}
@@ -125,18 +133,24 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
       {/* ======================================================== */}
       <div className="guest-filter-tabs" style={{ marginTop: 14 }}>
         <button
+          type="button"
+          aria-pressed={sectionTab === 'all'}
           className={`guest-filter-pill ${sectionTab === 'all' ? 'active' : ''}`}
           onClick={() => setSectionTab('all')}
         >
           All Guests ({ranked.length})
         </button>
         <button
+          type="button"
+          aria-pressed={sectionTab === 'teams'}
           className={`guest-filter-pill ${sectionTab === 'teams' ? 'active' : ''}`}
           onClick={() => setSectionTab('teams')}
         >
           Teams & Rosters ({teams.length})
         </button>
         <button
+          type="button"
+          aria-pressed={sectionTab === 'online'}
           className={`guest-filter-pill ${sectionTab === 'online' ? 'active' : ''}`}
           onClick={() => setSectionTab('online')}
         >
@@ -178,21 +192,11 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                       </span>
                     </div>
 
-                    <div className="team-action-col">
-                      {isMy ? (
+                    {isMy && (
+                      <div className="team-action-col">
                         <span className="team-status-joined">YOUR TEAM</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-team-join-sm"
-                          style={{ borderColor: team.color, color: team.color }}
-                          disabled={team.isFull}
-                          onClick={() => joinTeam(team.id)}
-                        >
-                          {team.isFull ? 'FULL' : 'JOIN →'}
-                        </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Dedicated Drinker notice */}
@@ -215,7 +219,11 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                             key={m.id}
                             className="pfp-thumb-wrap"
                             title={`${m.name} (${m.points} pts)`}
+                            aria-label={`${m.name}, ${m.points} points`}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => onOpenProfile(m.id)}
+                            onKeyDown={onKey(() => onOpenProfile(m.id))}
                           >
                             <Avatar player={m} size={32} />
                           </div>
@@ -225,6 +233,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                     <button
                       type="button"
                       className="btn-peek-toggle"
+                      aria-expanded={isExpanded}
                       onClick={() => toggleInlineTeamPeek(team.id)}
                     >
                       {isExpanded ? 'Hide ▲' : 'Peek ▼'}
@@ -245,6 +254,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                             key={m.id}
                             className="peek-row-item"
                             onClick={() => onOpenProfile(m.id)}
+                            onKeyDown={onKey(() => onOpenProfile(m.id))}
                             role="button"
                             tabIndex={0}
                           >
@@ -283,14 +293,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
               aria-label="Search guests"
             />
             {q && (
-              <button
-                type="button"
-                className="btn-ghost"
-                style={{ minHeight: 'auto', padding: '4px 8px', fontSize: '12px' }}
-                onClick={() => setQ('')}
-              >
-                Clear
-              </button>
+              <button type="button" className="btn-ghost" style={{ minHeight: 'auto', padding: '4px 8px', fontSize: '12px' }} onClick={() => setQ('')}>Clear</button>
             )}
           </div>
 
@@ -308,6 +311,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25, delay: Math.min(idx * 0.02, 0.2) }}
                   onClick={() => onOpenProfile(p.id)}
+                  onKeyDown={onKey(() => onOpenProfile(p.id))}
                   role="button"
                   tabIndex={0}
                 >
@@ -336,9 +340,18 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                               borderColor: `${team.color}4D`,
                               backgroundColor: `${team.color}14`,
                             }}
+                            role="button"
+                            tabIndex={0}
                             onClick={(e) => {
                               e.stopPropagation()
                               openTeamPeek(team.id)
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                openTeamPeek(team.id)
+                              }
                             }}
                           >
                             <span className="pill-dot" style={{ backgroundColor: team.color }} />
@@ -347,12 +360,21 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                         ) : (
                           <span
                             className="guest-team-pill unassigned"
+                            role="button"
+                            tabIndex={0}
                             onClick={(e) => {
                               e.stopPropagation()
                               openTeamPeek(null)
                             }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                openTeamPeek(null)
+                              }
+                            }}
                           >
-                            No Team
+                            Awaiting team
                           </span>
                         )}
 
@@ -364,7 +386,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                   </div>
 
                   <div className="guest-card-actions">
-                    <span className="guest-card-arrow">→</span>
+                    <span className="guest-card-arrow" aria-hidden="true">→</span>
                   </div>
                 </motion.div>
               )
@@ -373,7 +395,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
         </>
       )}
 
-      {/* Team Selection & Peek Modal */}
+      {/* Team roster peek (read-only) */}
       <TeamModal
         isOpen={showTeamModal}
         onClose={() => setShowTeamModal(false)}

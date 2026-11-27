@@ -1,27 +1,42 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from './Avatar'
 import { IconShot, IconCheck } from './Icons'
 
+// Enter / Space activate a div that acts as a button.
+const onKey = (fn) => (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    fn()
+  }
+}
+
 export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, initialTeamId = null }) {
-  const { teams, myTeam, me, joinTeam } = teamsState
+  const { teams = [], myTeam, me } = teamsState || {}
   const [expandedTeamId, setExpandedTeamId] = useState(initialTeamId)
-  const [actionMsg, setActionMsg] = useState('')
-  const [joiningId, setJoiningId] = useState(null)
+  const [wasOpen, setWasOpen] = useState(isOpen)
+
+  // The modal stays mounted, so useState(initialTeamId) alone would only ever read the first
+  // value. Re-apply it each time the modal opens.
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen)
+    if (isOpen) setExpandedTeamId(initialTeamId)
+  }
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const onEsc = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
 
-  async function handleJoin(teamId) {
-    setJoiningId(teamId)
-    setActionMsg('')
-    const { error } = await joinTeam(teamId)
-    setJoiningId(null)
-    if (error) {
-      setActionMsg(error)
-    } else {
-      setActionMsg('Successfully joined team!')
-      setTimeout(() => setActionMsg(''), 2500)
-    }
+  const open = (id) => () => {
+    onClose()
+    onOpenProfile?.(id)
   }
 
   function togglePeek(teamId) {
@@ -32,6 +47,9 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
     <div className="team-modal-backdrop" onClick={onClose}>
       <motion.div
         className="team-modal-sheet luxury-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Team rosters"
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, y: 30, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -44,36 +62,21 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
             <span className="brand-presents-text" style={{ fontSize: '8px' }}>
               TOURNAMENT ALLIANCES
             </span>
-            <h2 className="team-modal-title">Choose Your Team</h2>
+            <h2 className="team-modal-title">Team Rosters</h2>
             <p className="team-modal-subtitle">
-              Peek rosters, see member profiles & photos, and join your alliance
+              Peek rosters and member profiles. Teams are shuffled by the host.
             </p>
           </div>
-          <button type="button" className="team-modal-close" onClick={onClose} aria-label="Close modal">
+          <button type="button" className="team-modal-close" onClick={onClose} aria-label="Close team rosters">
             ✕
           </button>
         </div>
-
-        {/* Feedback Alert */}
-        <AnimatePresence>
-          {actionMsg && (
-            <motion.div
-              className="team-modal-toast"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-            >
-              {actionMsg}
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Teams List */}
         <div className="team-modal-body">
           {teams.map((team) => {
             const isMyTeam = team.id === myTeam?.id
             const isExpanded = expandedTeamId === team.id
-            const isFull = team.isFull && !isMyTeam
 
             return (
               <div
@@ -113,31 +116,13 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                     <button
                       type="button"
                       className="btn-peek-team"
+                      aria-expanded={isExpanded}
                       onClick={() => togglePeek(team.id)}
                     >
                       {isExpanded ? 'Hide Roster ▲' : `Peek Team (${team.memberCount}) ▼`}
                     </button>
 
-                    {isMyTeam ? (
-                      <span className="btn-team-current">CURRENT ALLIANCE</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn-team-join"
-                        style={{
-                          borderColor: team.color,
-                          color: team.color,
-                        }}
-                        disabled={isFull || joiningId === team.id}
-                        onClick={() => handleJoin(team.id)}
-                      >
-                        {isFull
-                          ? 'FULL (6/6)'
-                          : joiningId === team.id
-                          ? 'JOINING...'
-                          : 'JOIN TEAM →'}
-                      </button>
-                    )}
+                    {isMyTeam && <span className="btn-team-current">CURRENT ALLIANCE</span>}
                   </div>
                 </div>
 
@@ -161,19 +146,21 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                       </div>
 
                       {team.members.length === 0 ? (
-                        <p className="peek-empty-text">No guests in this team yet. Be the first to join!</p>
+                        <p className="peek-empty-text">No guests in this team yet.</p>
                       ) : (
                         <div className="peek-members-grid">
                           {team.members.map((member) => (
                             <div
                               key={member.id}
                               className="peek-member-item"
-                              onClick={() => {
-                                onClose()
-                                onOpenProfile(member.id)
-                              }}
-                              role="button"
-                              tabIndex={0}
+                              {...(onOpenProfile
+                                ? {
+                                    role: 'button',
+                                    tabIndex: 0,
+                                    onClick: open(member.id),
+                                    onKeyDown: onKey(open(member.id)),
+                                  }
+                                : { style: { cursor: 'default' } })}
                             >
                               <div className="peek-member-avatar-wrap">
                                 <Avatar player={member} size={42} />

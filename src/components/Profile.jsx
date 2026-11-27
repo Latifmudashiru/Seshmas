@@ -3,9 +3,9 @@ import { useStandings } from '../useStandings'
 import Avatar from './Avatar'
 import SocialButtons from './SocialButtons'
 import TeamModal from './TeamModal'
-import { IconBack, IconChat, IconTeams, IconShot } from './Icons'
+import { IconBack, IconTeams, IconShot } from './Icons'
 
-export default function Profile({ playerId, viewerId, onBack, onJoin, teamsState }) {
+export default function Profile({ playerId, viewerId, onBack, onOpenProfile, teamsState }) {
   const { ranked, loaded } = useStandings()
   const [showTeamModal, setShowTeamModal] = useState(false)
   const [modalFocusTeamId, setModalFocusTeamId] = useState(null)
@@ -26,7 +26,7 @@ export default function Profile({ playerId, viewerId, onBack, onJoin, teamsState
     <div className="profile-view">
       <header className="overlay-head">
         {onBack ? (
-          <button className="btn-icon" onClick={onBack} aria-label="Back">
+          <button type="button" className="btn-icon" onClick={onBack} aria-label="Back">
             <IconBack size={22} />
           </button>
         ) : (
@@ -103,15 +103,15 @@ export default function Profile({ playerId, viewerId, onBack, onJoin, teamsState
                     onClick={() => openTeamPeek(playerTeam.id)}
                   >
                     <IconTeams size={15} />
-                    {isMe ? 'Change Team / Peek' : `Peek ${playerTeam.name}`}
+                    {isMe ? 'Peek Teams' : `Peek ${playerTeam.name}`}
                   </button>
                 </div>
               ) : (
                 <div className="profile-no-team-box">
                   <p className="no-team-warn">
                     {isMe
-                      ? 'You have not joined a party team yet! You must choose an alliance to play games.'
-                      : `${player.name} has not chosen a team alliance yet.`}
+                      ? "You haven't been put in a team yet. The host will shuffle everyone into teams soon."
+                      : `${player.name} hasn't been assigned a team yet.`}
                   </p>
                   {isMe && (
                     <button
@@ -120,7 +120,7 @@ export default function Profile({ playerId, viewerId, onBack, onJoin, teamsState
                       style={{ marginTop: 10, width: '100%' }}
                       onClick={() => openTeamPeek(null)}
                     >
-                      CHOOSE A TEAM TO JOIN →
+                      PEEK THE TEAMS →
                     </button>
                   )}
                 </div>
@@ -151,16 +151,14 @@ export default function Profile({ playerId, viewerId, onBack, onJoin, teamsState
         )}
       </div>
 
-      {/* Team Peek & Select Modal */}
+      {/* Team roster peek (read-only: teams are assigned by the host) */}
       {teamsState && (
         <TeamModal
           isOpen={showTeamModal}
           onClose={() => setShowTeamModal(false)}
           teamsState={teamsState}
           initialTeamId={modalFocusTeamId}
-          onOpenProfile={(id) => {
-            // Already inside profile overlay, could stay or navigate
-          }}
+          onOpenProfile={onOpenProfile}
         />
       )}
     </div>

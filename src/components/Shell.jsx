@@ -2,11 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useInbox } from '../useInbox'
 import { useStandings } from '../useStandings'
 import { useTeams } from '../useTeams'
+import { useHost } from '../useHost'
+import { useQuiz, useQuizAutoReveal } from '../useQuiz'
 import Dashboard from './Dashboard'
 import Guests from './Guests'
 import Leaderboard from './Leaderboard'
 import MyQR from './MyQR'
 import Profile from './Profile'
+import HostPanel from './HostPanel'
+import Quiz from './Quiz'
+import QuizEditor from './QuizEditor'
+import QuizLiveBanner from './QuizLiveBanner'
 import LiveDot from './LiveDot'
 import { IconHome, IconTrophy, IconGuests, IconQR } from './Icons'
 
@@ -29,6 +35,9 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   const inbox = useInbox(playerId)
   const { ranked } = useStandings()
   const teamsState = useTeams(playerId)
+  const { isHost } = useHost()
+  const quiz = useQuiz({ playerId, players: ranked, isHost })
+  useQuizAutoReveal(quiz, isHost)
 
   const me = ranked.find((p) => p.id === playerId)
   const onlineCount = ranked.filter((p) => {
@@ -79,9 +88,11 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   }
 
   const openProfile = (id) => push({ type: 'profile', id })
+  const openQuiz = () => push({ type: 'quiz' })
+  const showQuizBanner = quiz.isLive && top?.type !== 'quiz'
 
   return (
-    <div className="shell">
+    <div className={`shell ${showQuizBanner ? 'has-quiz-banner' : ''}`}>
       {/* Top Header - Pure writing branding */}
       <header className="topbar">
         <div className="topbar-in">
@@ -91,7 +102,19 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             </span>
             <span className="logo" style={{ fontSize: '22px' }}>SeshMas</span>
           </div>
-          <LiveDot live={inbox.live} />
+          <div className="host-topbar-right">
+            {isHost && (
+              <button
+                type="button"
+                className="host-chip"
+                onClick={() => push({ type: 'host' })}
+                aria-label="Open host controls"
+              >
+                HOST
+              </button>
+            )}
+            <LiveDot live={inbox.live} />
+          </div>
         </div>
       </header>
 
@@ -103,6 +126,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             onlineCount={onlineCount}
             onNavigate={setTab}
             teamsState={teamsState}
+            isHost={isHost}
+            onOpenHost={() => push({ type: 'host' })}
+            quizSummary={quiz.summary}
+            onOpenQuiz={openQuiz}
           />
         )}
         {(view.tab === 'guests' || view.tab === 'teams') && (
@@ -117,6 +144,8 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             onOpenProfile={openProfile}
             teamsState={teamsState}
             playerId={playerId}
+            quizSummary={quiz.summary}
+            onOpenQuiz={openQuiz}
           />
         )}
         {view.tab === 'qr' && (
@@ -124,8 +153,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             playerId={playerId}
             onLeave={onLeave}
             teamsState={teamsState}
+            onOpenHost={() => push({ type: 'host' })}
           />
         )}
+        {showQuizBanner && !top && <div className="quiz-banner-spacer" aria-hidden="true" />}
       </main>
 
       {/* Bottom 4-Tab Bar: No wrap, equal distribution */}
@@ -150,6 +181,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
         </div>
       </nav>
 
+      {showQuizBanner && (
+        <QuizLiveBanner summary={quiz.summary} isHost={isHost} raised={!top} onOpen={openQuiz} />
+      )}
+
       {top && (
         <div className="overlay" key={`${top.type}-${top.id}-${stack.length}`}>
           {top.type === 'profile' && (
@@ -157,9 +192,31 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
               playerId={top.id}
               viewerId={playerId}
               onBack={back}
+              onOpenProfile={openProfile}
               teamsState={teamsState}
             />
           )}
+          {top.type === 'host' && (
+            <HostPanel
+              teamsState={teamsState}
+              quizSummary={quiz.summary}
+              onBack={back}
+              onOpenQuiz={openQuiz}
+              onOpenQuizEditor={() => push({ type: 'quiz-editor' })}
+              onOpenProfile={openProfile}
+            />
+          )}
+          {top.type === 'quiz' && (
+            <Quiz
+              quiz={quiz}
+              isHost={isHost}
+              playerId={playerId}
+              onBack={back}
+              onOpenEditor={() => push({ type: 'quiz-editor' })}
+              onOpenProfile={openProfile}
+            />
+          )}
+          {top.type === 'quiz-editor' && <QuizEditor quiz={quiz} isHost={isHost} onBack={back} />}
         </div>
       )}
     </div>

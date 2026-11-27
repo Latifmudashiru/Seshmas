@@ -14,7 +14,10 @@ function Score({ value }) {
 const PLACES = ['gold', 'silver', 'bronze']
 const ROMAN_NUMERALS = ['I', 'II', 'III']
 
-export default function Leaderboard({ onOpenProfile, teamsState, playerId }) {
+export default function Leaderboard({ onOpenProfile, teamsState, playerId, quizSummary = null, onOpenQuiz }) {
+  const quizStatus = quizSummary?.available ? quizSummary.status : null
+  const quizLive = quizStatus === 'question' || quizStatus === 'reveal'
+  const quizDone = quizStatus === 'finished'
   const { ranked, loaded } = useStandings()
   const [activeSubTab, setActiveSubTab] = useState('timeline') // 'timeline' | 'standings'
   const [notice, setNotice] = useState('')
@@ -45,6 +48,21 @@ export default function Leaderboard({ onOpenProfile, teamsState, playerId }) {
         </div>
         <p>Party timeline, round schedule, and live standings.</p>
       </header>
+
+      {/* Sesh Quiz entry */}
+      <div className={`timeline-game-card quiz-lb-card luxury-card ${quizLive ? 'live-border' : ''}`}>
+        <div className="game-card-top-row">
+          <span className="game-round-pill">SESH QUIZ</span>
+          <span className={`game-status-pill ${quizLive ? 'live' : quizDone ? 'completed' : 'upcoming'}`}>
+            {quizLive ? 'LIVE NOW' : quizDone ? 'FINISHED' : 'READY'}
+          </span>
+        </div>
+        <h3 className="game-card-title">Live trivia on every phone</h3>
+        <p className="game-card-type">Correct answer 5 pts + up to 5 speed bonus · counts for your team</p>
+        <button type="button" className="btn-luxury-outline quiz-card-btn" onClick={() => onOpenQuiz?.()}>
+          {quizLive ? 'Join now' : 'Open Sesh Quiz'}
+        </button>
+      </div>
 
       {/* Sub Navigation Bar */}
       <div className="games-subnav-bar">
