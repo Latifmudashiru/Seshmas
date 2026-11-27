@@ -70,9 +70,22 @@ function ChristmasWreathDecoration() {
   )
 }
 
+// Escape LIKE wildcards so a username matches literally (case-insensitively).
+const likeExact = (s) => s.replace(/[\\%_]/g, '\\$&')
+
+async function findPlayerByUsername(username) {
+  return supabase
+    .from('players')
+    .select('id,name')
+    .ilike('name', likeExact(username))
+    .order('created_at', { ascending: true })
+    .limit(1)
+}
+
 export default function JoinFlow({ onJoined }) {
-  // Step 1: 'code' | Step 2: 'profile'
+  // 'code' -> 'choice' -> 'login' | 'signup'
   const [currentStep, setCurrentStep] = useState('code')
+  const [loginName, setLoginName] = useState('')
 
   const [partyCodeInput, setPartyCodeInput] = useState('')
   const [name, setName] = useState('')
@@ -107,8 +120,39 @@ export default function JoinFlow({ onJoined }) {
       return
     }
 
-    // Code is valid -> proceed to Step 2
-    setCurrentStep('profile')
+    // Code is valid -> choose login or sign up
+    setCurrentStep('choice')
+  }
+
+  const goTo = (step) => {
+    setError('')
+    setSelfieError('')
+    setCurrentStep(step)
+  }
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    const trimmed = loginName.trim()
+    if (!trimmed) {
+      setError('Please enter your username.')
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      const { data, error: err } = await findPlayerByUsername(trimmed)
+      if (err) {
+        setError(err.message)
+      } else if (!data?.length) {
+        setError('No guest found with that username. Check the spelling or sign up.')
+      } else {
+        onJoined(data[0].id, data[0].name)
+        return
+      }
+    } catch {
+      setError('Failed to log in. Please try again.')
+    }
+    setIsSubmitting(false)
   }
 
   // Handle Selfie capture and downscaling to lightweight Base64
@@ -165,7 +209,7 @@ export default function JoinFlow({ onJoined }) {
     const trimmedName = name.trim()
 
     if (!trimmedName) {
-      setError('Please enter your name.')
+      setError('Please choose a username.')
       return
     }
 
@@ -177,6 +221,18 @@ export default function JoinFlow({ onJoined }) {
     setIsSubmitting(true)
 
     try {
+      const { data: taken, error: lookupErr } = await findPlayerByUsername(trimmedName)
+      if (lookupErr) {
+        setError(lookupErr.message)
+        setIsSubmitting(false)
+        return
+      }
+      if (taken?.length) {
+        setError('That username is taken. Pick another, or log in if it’s you.')
+        setIsSubmitting(false)
+        return
+      }
+
       const cleanInstagram = normalizeHandle(instagram) || null
       const { data, error: err } = await supabase
         .from('players')
@@ -276,7 +332,135 @@ export default function JoinFlow({ onJoined }) {
 
               <div className="form-submit-area">
                 <button type="submit" className="btn-luxury-gold">
-                  CONTINUE TO GUEST PROFILE →
+                  CONTINUE →
+                </button>
+              </div>
+
+              <footer className="join-footer-credit">
+                <span>PRESENTED BY PGLA · ALL RIGHTS RESERVED</span>
+              </footer>
+            </motion.form>
+          ) : currentStep === 'choice' ? (
+            /* =================================================== */
+            /* STEP 2: LOGIN OR SIGN UP                            */
+            /* =================================================== */
+            <motion.div
+              key="step-choice"
+              className="join-unified-form"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <button
+                  type="button"
+                  className="btn-luxury-outline"
+                  onClick={() => goTo('code')}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px' }}
+                >
+                  <IconBack size={14} /> Back
+                </button>
+              </div>
+
+              <div className="form-section-card luxury-card">
+                <div className="section-header-row">
+                  <span className="section-number">✦</span>
+                  <div>
+                    <h2 className="section-heading">You’re In</h2>
+                    <p className="section-subtext">Been here before? Log in with your username. New guest? Sign up.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-submit-area" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <button type="button" className="btn-luxury-gold" onClick={() => goTo('login')}>
+                  LOGIN
+                </button>
+                <button type="button" className="btn-luxury-outline"
+                  onClick={() => goTo('signup')}
+                  style={{ width: '100%', minHeight: 52, fontSize: '14px', letterSpacing: '0.08em' }}
+                >
+                  SIGN UP
+                </button>
+              </div>
+
+              <footer className="join-footer-credit">
+                <span>PRESENTED BY PGLA · ALL RIGHTS RESERVED</span>
+              </footer>
+            </motion.div>
+          ) : currentStep === 'login' ? (
+            /* =================================================== */
+            /* LOGIN: USERNAME ONLY                                */
+            /* =================================================== */
+            <motion.form
+              key="step-login"
+              className="join-unified-form"
+              onSubmit={handleLoginSubmit}
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 16 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <button
+                  type="button"
+                  className="btn-luxury-outline"
+                  onClick={() => goTo('choice')}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px' }}
+                >
+                  <IconBack size={14} /> Back
+                </button>
+                <span className="section-caption-tag" style={{ color: 'var(--gold)' }}>
+                  Login
+                </span>
+              </div>
+
+              <div className="form-section-card luxury-card">
+                <div className="section-header-row">
+                  <span className="section-number">01</span>
+                  <div>
+                    <h2 className="section-heading">Your Username</h2>
+                    <p className="section-subtext">The username you signed up with</p>
+                  </div>
+                </div>
+
+                <div className="input-field-wrap">
+                  <input
+                    value={loginName}
+                    onChange={(e) => {
+                      setError('')
+                      setLoginName(e.target.value)
+                    }}
+                    placeholder="Enter your username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="luxury-text-input"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <motion.div
+                  className="join-error-banner"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  role="alert"
+                >
+                  <span>{error}</span>
+                </motion.div>
+              )}
+
+              <div className="form-submit-area">
+                <button
+                  type="submit"
+                  className="btn-luxury-gold"
+                  disabled={isSubmitting || !loginName.trim()}
+                >
+                  {isSubmitting ? 'FINDING YOUR PASS...' : 'LOGIN'}
                 </button>
               </div>
 
@@ -302,16 +486,13 @@ export default function JoinFlow({ onJoined }) {
                 <button
                   type="button"
                   className="btn-luxury-outline"
-                  onClick={() => {
-                    setError('')
-                    setCurrentStep('code')
-                  }}
+                  onClick={() => goTo('choice')}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px' }}
                 >
                   <IconBack size={14} /> Back
                 </button>
                 <span className="section-caption-tag" style={{ color: 'var(--gold)' }}>
-                  Step 2 of 2
+                  Sign Up
                 </span>
               </div>
 
@@ -320,8 +501,8 @@ export default function JoinFlow({ onJoined }) {
                 <div className="section-header-row">
                   <span className="section-number">01</span>
                   <div>
-                    <h2 className="section-heading">Your Name</h2>
-                    <p className="section-subtext">What should other attendees and your team call you?</p>
+                    <h2 className="section-heading">Username</h2>
+                    <p className="section-subtext">You’ll use this to log back in, and it’s what other guests see</p>
                   </div>
                 </div>
 
@@ -332,8 +513,11 @@ export default function JoinFlow({ onJoined }) {
                       setError('')
                       setName(e.target.value)
                     }}
-                    placeholder="Enter your full name"
-                    autoComplete="name"
+                    placeholder="Choose a username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     className="luxury-text-input"
                     autoFocus
                   />

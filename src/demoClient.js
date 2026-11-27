@@ -506,6 +506,21 @@ class Builder {
     return this
   }
 
+  // Case-insensitive LIKE: % = any run, _ = one char, backslash escapes.
+  ilike(col, pattern) {
+    let src = ''
+    for (let i = 0; i < pattern.length; i++) {
+      const ch = pattern[i]
+      if (ch === '\\' && i + 1 < pattern.length) src += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      else if (ch === '%') src += '.*'
+      else if (ch === '_') src += '.'
+      else src += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    }
+    const re = new RegExp(`^${src}$`, 'is')
+    this.filters.push((r) => r[col] != null && re.test(String(r[col])))
+    return this
+  }
+
   is(col, val) {
     if (val === null) this.filters.push((r) => r[col] == null)
     else this.filters.push((r) => r[col] === val)
