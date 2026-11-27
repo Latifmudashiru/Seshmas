@@ -128,7 +128,30 @@ export function countedQuestionIds(state) {
 
 const lookup = (byId, id) => (byId instanceof Map ? byId.get(id) : byId ? byId[id] : undefined)
 
-// Leaderboard for the quiz: one entry per player with at least one answer on a counted question.
+// Admin view of one quiz run per TEAM: points are what the team's players scored (only players
+// on a team count, matching what gets awarded to team_scores). Highest first, ranks as 1, 1, 3.
+export function quizTeamStandings(answers, questionsById, countedIds, players = [], teams = []) {
+  const counted = new Set(countedIds || [])
+  const teamOfPlayer = new Map((players || []).map((p) => [p.id, p.team_id || null]))
+  const byTeam = new Map((teams || []).map((t) => [t.id, { team_id: t.id, name: t.name, color: t.color, points: 0, correct: 0, answered: 0, rank: 0 }]))
+  for (const a of answers || []) {
+    if (!counted.has(a.question_id)) continue
+    const q = lookup(questionsById, a.question_id)
+    const entry = byTeam.get(teamOfPlayer.get(a.player_id))
+    if (!q || !entry) continue
+    entry.answered += 1
+    if (a.choice === q.correct_index) entry.correct += 1
+    entry.points += quizPoints(a, q)
+  }
+  const list = [...byTeam.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+  list.forEach((e, i) => {
+    e.rank = i > 0 && list[i - 1].points === e.points ? list[i - 1].rank : i + 1
+  })
+  return list
+}
+
+// Individual leaderboard for ONE quiz run: one entry per player with at least one answer on a
+// counted question. Points use quizPoints (the same numbers the quiz awards to scores).
 export function quizStandings(answers, questionsById, countedIds, players = []) {
   const counted = new Set(countedIds || [])
   const playerById = new Map((players || []).map((p) => [p.id, p]))
@@ -140,15 +163,7 @@ export function quizStandings(answers, questionsById, countedIds, players = []) 
     let entry = byPlayer.get(a.player_id)
     if (!entry) {
       const player = playerById.get(a.player_id) || null
-      entry = {
-        player_id: a.player_id,
-        player,
-        name: player?.name || 'Guest',
-        points: 0,
-        correct: 0,
-        answered: 0,
-        rank: 0,
-      }
+      entry = { player_id: a.player_id, player, name: player?.name || 'Guest', points: 0, correct: 0, answered: 0, rank: 0 }
       byPlayer.set(a.player_id, entry)
     }
     entry.answered += 1
@@ -165,6 +180,21 @@ export function quizStandings(answers, questionsById, countedIds, players = []) 
   return list
 }
 
+// Players ranked by the total of their `scores` rows (the quiz is the only thing that writes
+// them). Standard competition ranking; players with 0 points are left out.
+export function rankScores(scoreRows, players = []) {
+  const totals = new Map()
+  for (const r of scoreRows || []) totals.set(r.player_id, (totals.get(r.player_id) || 0) + (Number(r.points) || 0))
+  const list = (players || [])
+    .map((p) => ({ player_id: p.id, player: p, name: p.name, points: totals.get(p.id) || 0, rank: 0 }))
+    .filter((e) => e.points > 0)
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+  list.forEach((e, i) => {
+    e.rank = i > 0 && list[i - 1].points === e.points ? list[i - 1].rank : i + 1
+  })
+  return list
+}
+
 // How many players picked each option of a question: [n0, n1, n2, n3].
 export function optionCounts(answers, questionId) {
   const counts = [0, 0, 0, 0]
@@ -174,7 +204,7 @@ export function optionCounts(answers, questionId) {
   return counts
 }
 
-// Unique per (run, question, player): the scores table has a unique index on award_key, so
+// Unique per (run, question, player): scores and team_scores both have a unique index on award_key, so
 // awarding the same answer twice is silently skipped.
 export const awardKey = (runId, questionId, playerId) => `quiz:${runId}:${questionId}:${playerId}`
 export const awardNote = (n) => `Sesh Quiz · Q${n}`
@@ -216,5 +246,22 @@ export function normalizeQuestion(q) {
     options: (Array.isArray(q?.options) ? q.options : []).map((o) => String(o ?? '').trim()),
     correct_index: q?.correct_index,
     time_limit_s: q?.time_limit_s ?? DEFAULT_TIME_LIMIT_S,
+  }
+}
+
+// One-line quiz status for the admin screens (summary comes from useQuiz).
+export function quizStatusLine(q) {
+  if (!q) return "Live trivia on every guest's phone."
+  if (!q.available) return 'Not set up yet (run PART 4 of supabase/schema.sql)'
+  const of = q.runQuestionCount || q.questionCount
+  switch (q.status) {
+    case 'question':
+      return `Live · Question ${q.questionNumber} of ${of}`
+    case 'reveal':
+      return `Showing answer · Question ${q.questionNumber} of ${of}`
+    case 'finished':
+      return 'Finished'
+    default:
+      return `Ready · ${q.questionCount} questions`
   }
 }

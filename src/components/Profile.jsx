@@ -1,18 +1,17 @@
 import { useState } from 'react'
-import { useStandings } from '../useStandings'
+import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
 import SocialButtons from './SocialButtons'
 import TeamModal from './TeamModal'
 import { IconBack, IconTeams, IconShot } from './Icons'
 
-export default function Profile({ playerId, viewerId, onBack, onOpenProfile, teamsState }) {
-  const { ranked, loaded } = useStandings()
+export default function Profile({ playerId, viewerId, onBack, onOpenProfile, teamsState, isAdmin = false }) {
+  const { players, loaded } = usePlayers()
   const [showTeamModal, setShowTeamModal] = useState(false)
   const [modalFocusTeamId, setModalFocusTeamId] = useState(null)
 
-  const player = ranked.find((p) => p.id === playerId)
+  const player = players.find((p) => p.id === playerId)
   const isMe = viewerId && viewerId === playerId
-  const isOnline = player ? (isMe || ((player.id.charCodeAt(player.id.length - 1) || 0) % 2 === 0)) : false
 
   // Find player's team
   const playerTeam = teamsState?.teams?.find((t) => t.members?.some((m) => m.id === playerId)) || null
@@ -43,31 +42,12 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
         {player && (
           <div className="profile-card">
             <div className="profile-hero luxury-card" style={{ marginTop: 8 }}>
-              <div style={{ position: 'relative' }}>
-                <Avatar player={player} size={96} />
-                <span
-                  className={`guest-status-indicator ${isOnline ? 'online' : 'offline'}`}
-                  style={{ width: 14, height: 14, bottom: 2, right: 2, borderWidth: 3 }}
-                />
-              </div>
+              <Avatar player={player} size={96} />
 
               <h1 className="profile-name" style={{ fontFamily: 'var(--font-heading)' }}>
                 {player.name}
               </h1>
-              <p className="profile-presence-tag">
-                {isOnline ? 'ACTIVE AT SESHMAS' : 'CONFIRMED ATTENDEE'}
-              </p>
-
-              <div className="stats" style={{ width: '100%', justifyContent: 'center' }}>
-                <div>
-                  <b className="text-gold">{player.total || 0}</b>
-                  <span>points</span>
-                </div>
-                <div>
-                  <b>#{player.rank || 1}</b>
-                  <span>rank of {ranked.length}</span>
-                </div>
-              </div>
+              <p className="profile-presence-tag">{isAdmin && player.is_admin ? 'ADMIN' : 'CONFIRMED ATTENDEE'}</p>
             </div>
 
             {/* Team Alliance Card & Peek Section */}
@@ -92,7 +72,7 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
                         {playerTeam.name}
                       </h3>
                       <span className="profile-team-meta">
-                        {playerTeam.memberCount} / {playerTeam.maxMembers} members · {playerTeam.totalPoints} team pts
+                        {playerTeam.memberCount} {playerTeam.memberCount === 1 ? 'member' : 'members'}{isAdmin ? ` · ${playerTeam.totalPoints} team pts` : ''}
                       </span>
                     </div>
                   </div>
@@ -110,7 +90,7 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
                 <div className="profile-no-team-box">
                   <p className="no-team-warn">
                     {isMe
-                      ? "You haven't been put in a team yet. The host will shuffle everyone into teams soon."
+                      ? "You haven't been put in a team yet. The admin will put you on a team."
                       : `${player.name} hasn't been assigned a team yet.`}
                   </p>
                   {isMe && (
@@ -151,7 +131,7 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
         )}
       </div>
 
-      {/* Team roster peek (read-only: teams are assigned by the host) */}
+      {/* Team roster peek (read-only: teams are assigned by an admin) */}
       {teamsState && (
         <TeamModal
           isOpen={showTeamModal}
@@ -159,6 +139,7 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
           teamsState={teamsState}
           initialTeamId={modalFocusTeamId}
           onOpenProfile={onOpenProfile}
+          isAdmin={isAdmin}
         />
       )}
     </div>

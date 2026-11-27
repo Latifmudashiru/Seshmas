@@ -87,8 +87,10 @@ export async function startQuiz(client, state, questions) {
   }
 }
 
-// Turn one question's answers into rows in the MAIN scores table. Idempotent: the unique
-// award_key (run + question + player) means a repeated call inserts nothing new.
+// Turn one question's answers into points, for BOTH the player (scores) and the player's team
+// (team_scores). A player without a team still gets their individual points; the team row is
+// skipped. Idempotent: both tables have a unique award_key (run + question + player), so a
+// repeated call inserts nothing new (and a half-finished earlier call gets completed).
 export async function awardQuestion(client, { runId, questionId, questionNumber, question }) {
   try {
     if (!runId || !questionId || !question) return { error: null, awarded: 0 }
@@ -98,19 +100,37 @@ export async function awardQuestion(client, { runId, questionId, questionNumber,
       .eq('run_id', runId)
       .eq('question_id', questionId)
     if (error) return { error: msg(error), awarded: 0 }
-    const rows = (data || [])
+    const correct = (data || []).filter((a) => quizPoints(a, question) > 0)
+    if (!correct.length) return { error: null, awarded: 0 }
+
+    const own = correct.map((a) => ({
+      player_id: a.player_id,
+      points: quizPoints(a, question),
+      note: awardNote(questionNumber),
+      award_key: awardKey(runId, questionId, a.player_id),
+    }))
+    const res = await client.from('scores').upsert(own, { onConflict: 'award_key', ignoreDuplicates: true })
+    if (res.error) return { error: msg(res.error), awarded: 0 }
+
+    const who = await client
+      .from('players')
+      .select('id,team_id')
+      .in('id', correct.map((a) => a.player_id))
+    if (who.error) return { error: msg(who.error), awarded: 0 }
+    const teamOf = new Map((who.data || []).map((p) => [p.id, p.team_id]))
+    const rows = correct
+      .filter((a) => teamOf.get(a.player_id))
       .map((a) => ({
-        player_id: a.player_id,
+        team_id: teamOf.get(a.player_id),
         points: quizPoints(a, question),
         note: awardNote(questionNumber),
         award_key: awardKey(runId, questionId, a.player_id),
       }))
-      .filter((r) => r.points > 0)
     if (rows.length) {
-      const res = await client.from('scores').upsert(rows, { onConflict: 'award_key', ignoreDuplicates: true })
-      if (res.error) return { error: msg(res.error), awarded: 0 }
+      const tres = await client.from('team_scores').upsert(rows, { onConflict: 'award_key', ignoreDuplicates: true })
+      if (tres.error) return { error: msg(tres.error), awarded: 0 }
     }
-    return { error: null, awarded: rows.length }
+    return { error: null, awarded: own.length }
   } catch (e) {
     return { error: msg(e), awarded: 0 }
   }
@@ -267,37 +287,6 @@ export async function deleteQuestion(client, id) {
   try {
     const { error } = await client.from('quiz_questions').delete().eq('id', id)
     return { error: msg(error) }
-  } catch (e) {
-    return { error: msg(e) }
-  }
-}
-
-// Set position = index for the given order (only rows whose position actually differs).
-export async function reorderQuestions(client, orderedIds, questions) {
-  try {
-    const byId = new Map((questions || []).map((q) => [q.id, q]))
-    for (let i = 0; i < orderedIds.length; i++) {
-      const q = byId.get(orderedIds[i])
-      if (q && q.position === i) continue
-      const { error } = await client.from('quiz_questions').update({ position: i }).eq('id', orderedIds[i])
-      if (error) return { error: msg(error) }
-    }
-    return { error: null }
-  } catch (e) {
-    return { error: msg(e) }
-  }
-}
-
-export async function moveQuestion(client, questions, id, delta) {
-  try {
-    const sorted = sortQuestions(questions)
-    const from = sorted.findIndex((q) => q.id === id)
-    const to = from + delta
-    if (from < 0 || to < 0 || to >= sorted.length) return { error: null }
-    const ids = sorted.map((q) => q.id)
-    ;[ids[from], ids[to]] = [ids[to], ids[from]]
-    // reorderQuestions also normalises any duplicate positions
-    return await reorderQuestions(client, ids, questions)
   } catch (e) {
     return { error: msg(e) }
   }

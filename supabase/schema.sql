@@ -1,4 +1,5 @@
 -- Seshmas schema. Paste this whole script into the Supabase SQL editor and run it.
+-- Every part is safe to re-run.
 
 create table if not exists teams (
   id uuid primary key default gen_random_uuid(),
@@ -25,32 +26,38 @@ create table if not exists scores (
   created_at timestamptz default now()
 );
 
+-- Players created before this script may lack these columns.
+alter table players add column if not exists snapchat text;
+alter table players add column if not exists instagram text;
+alter table players add column if not exists tiktok text;
+alter table players add column if not exists team_id uuid references teams(id) on delete set null;
+alter table players add column if not exists created_at timestamptz default now();
+
 -- Row Level Security.
 -- DRAFT ONLY: these policies let anyone with the anon key read and write everything.
--- They will be tightened later (e.g. only admins can write scores / delete).
+-- Fine for a private party between friends. Safe to re-run.
 alter table teams enable row level security;
 alter table players enable row level security;
 alter table scores enable row level security;
 
-create policy "draft anon select" on teams   for select to anon using (true);
-create policy "draft anon insert" on teams   for insert to anon with check (true);
-create policy "draft anon update" on teams   for update to anon using (true) with check (true);
-create policy "draft anon delete" on teams   for delete to anon using (true);
-
-create policy "draft anon select" on players for select to anon using (true);
-create policy "draft anon insert" on players for insert to anon with check (true);
-create policy "draft anon update" on players for update to anon using (true) with check (true);
-create policy "draft anon delete" on players for delete to anon using (true);
-
-create policy "draft anon select" on scores  for select to anon using (true);
-create policy "draft anon insert" on scores  for insert to anon with check (true);
-create policy "draft anon update" on scores  for update to anon using (true) with check (true);
-create policy "draft anon delete" on scores  for delete to anon using (true);
-
--- Realtime: broadcast changes on all three tables.
-alter publication supabase_realtime add table teams;
-alter publication supabase_realtime add table players;
-alter publication supabase_realtime add table scores;
+do $$
+declare t text;
+begin
+  foreach t in array array['teams','players','scores'] loop
+    execute format('drop policy if exists "draft anon select" on %I', t);
+    execute format('drop policy if exists "draft anon insert" on %I', t);
+    execute format('drop policy if exists "draft anon update" on %I', t);
+    execute format('drop policy if exists "draft anon delete" on %I', t);
+    execute format('create policy "draft anon select" on %I for select to anon using (true)', t);
+    execute format('create policy "draft anon insert" on %I for insert to anon with check (true)', t);
+    execute format('create policy "draft anon update" on %I for update to anon using (true) with check (true)', t);
+    execute format('create policy "draft anon delete" on %I for delete to anon using (true)', t);
+    begin
+      execute format('alter publication supabase_realtime add table %I', t);
+    exception when duplicate_object then null;
+    end;
+  end loop;
+end $$;
 
 
 -- =====================================================================================
@@ -114,14 +121,7 @@ create unique index if not exists teams_name_key on teams (name);
 alter table players add column if not exists photo text;
 alter table players add column if not exists avatar_url text;
 
--- The 4 fixed teams (same names/colours/taglines as INITIAL_TEAMS in src/mockData.js).
--- Guests no longer pick a team: the host shuffles everyone into these rows.
-insert into teams (name, color, tagline, max_members) values
-  ('Team Hennessy', '#DDA83A', 'Bold, Smooth & Relentless', 6),
-  ('Team Moët', '#F4DB8D', 'Champagne Taste & Golden Energy', 6),
-  ('Team Bad Santas', '#E63946', 'Always on the Naughty List', 6),
-  ('Team Mistletoe', '#2ED573', 'Silent Night, Deadly Strategy', 6)
-on conflict (name) do nothing;
+-- Teams are created by the admin in the app (no fixed seed teams).
 
 
 -- =====================================================================================
@@ -256,3 +256,119 @@ begin
 exception when duplicate_object then null;
 end $$;
 
+
+
+-- =====================================================================================
+-- PART 5: ADMIN ACCOUNTS, GAMES, ROUNDS
+-- Admins are ordinary players with is_admin = true (log in with the username, no PIN).
+-- The admin picks a game, every phone gets a synced countdown and is locked to the game
+-- screen; after the round the admin draws N random players from the losing team.
+-- =====================================================================================
+
+alter table players add column if not exists is_admin boolean not null default false;
+
+-- Catalogue of party games. Guests can see the list (view only); admins pick from it.
+-- kind 'quiz' launches the Sesh Quiz; 'party' is played in the room.
+create table if not exists games (
+  id uuid primary key default gen_random_uuid(),
+  position int not null default 0,
+  title text not null check (char_length(title) between 1 and 80),
+  description text,
+  kind text not null default 'party' check (kind in ('party','quiz')),
+  active boolean not null default true,
+  created_at timestamptz default now()
+);
+create unique index if not exists games_title_key on games (title);
+
+-- A single shared row (id = 1) every phone watches.
+-- idle: normal app. countdown: everyone sees the countdown. live: game in progress.
+-- results: round over, everyone sees the drawn players. Guests are locked outside 'idle'.
+create table if not exists game_state (
+  id int primary key default 1 check (id = 1),
+  status text not null default 'idle' check (status in ('idle','countdown','live','results')),
+  game_id uuid references games(id) on delete set null,
+  round_id uuid,
+  countdown_s int not null default 10 check (countdown_s between 3 and 60),
+  started_at timestamptz,          -- when the countdown began (server time)
+  version int not null default 0,  -- bumped on every transition; admins compare-and-set on it
+  updated_at timestamptz default now()
+);
+insert into game_state (id) values (1) on conflict (id) do nothing;
+
+-- One row per played round.
+create table if not exists game_rounds (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid references games(id) on delete set null,
+  game_title text not null,
+  winner_team_id uuid references teams(id) on delete set null,
+  loser_team_id uuid references teams(id) on delete set null,
+  pick_count int not null default 0,
+  picked_player_ids uuid[] not null default '{}',
+  started_at timestamptz,
+  ended_at timestamptz,
+  created_at timestamptz default now()
+);
+
+-- Points awarded to a whole team (round wins etc.). Team total = member scores + team_scores.
+create table if not exists team_scores (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references teams(id) on delete cascade,
+  round_id uuid references game_rounds(id) on delete set null,
+  points int not null,
+  note text,
+  created_at timestamptz default now()
+);
+
+-- Server clock for syncing countdowns across phones.
+create or replace function server_now() returns timestamptz language sql stable as $$ select now() $$;
+grant execute on function server_now() to anon;
+
+insert into games (position, title, description, kind) values
+  (0, 'Sesh Quiz', 'Live Christmas trivia on every phone', 'quiz'),
+  (1, 'Beer Pong & Cup Flip', 'Team duel at the table', 'party'),
+  (2, 'Blind Holiday Drink Tasting', 'Guess the holiday mixes without looking', 'party'),
+  (3, 'Dance-Off & Musical Chairs', 'Judged live by PGLA', 'party'),
+  (4, 'The SeshMas Grand Finale', 'Double points, double forfeits', 'party')
+on conflict (title) do nothing;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['games','game_state','game_rounds','team_scores'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists "draft anon select" on %I', t);
+    execute format('drop policy if exists "draft anon insert" on %I', t);
+    execute format('drop policy if exists "draft anon update" on %I', t);
+    execute format('drop policy if exists "draft anon delete" on %I', t);
+    execute format('create policy "draft anon select" on %I for select to anon using (true)', t);
+    execute format('create policy "draft anon insert" on %I for insert to anon with check (true)', t);
+    execute format('create policy "draft anon update" on %I for update to anon using (true) with check (true)', t);
+    execute format('create policy "draft anon delete" on %I for delete to anon using (true)', t);
+    begin
+      execute format('alter publication supabase_realtime add table %I', t);
+    exception when duplicate_object then null;
+    end;
+  end loop;
+end $$;
+
+-- =====================================================================================
+-- PART 6: TEAM-ONLY POINTS
+-- Points belong to teams only (no individual points). Quiz answers award their team via
+-- team_scores with an idempotent award_key ('quiz:<run>:<question>:<player>').
+-- =====================================================================================
+alter table team_scores add column if not exists award_key text;
+create unique index if not exists team_scores_award_key_key on team_scores (award_key);
+
+-- =====================================================================================
+-- PART 7: QUIZ INDIVIDUAL POINTS + TV DISPLAY
+-- The quiz awards each player individual points (scores, award_key 'quiz:<run>:<q>:<player>')
+-- as well as their team (team_scores). Other games stay team-only.
+-- tv_view picks what the big-screen display (?tv) shows when no game is running:
+-- 'auto' (follow the game), 'lobby', 'teams' (team standings), 'quiz' (individual quiz board).
+-- =====================================================================================
+alter table game_state add column if not exists tv_view text not null default 'auto';
+do $$
+begin
+  alter table game_state add constraint game_state_tv_view_check check (tv_view in ('auto','lobby','teams','quiz'));
+exception when duplicate_object then null;
+end $$;

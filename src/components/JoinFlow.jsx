@@ -116,7 +116,7 @@ export default function JoinFlow({ onJoined }) {
     }
 
     if (trimmed !== partyCode.toUpperCase() && trimmed !== 'SESHMAS' && trimmed !== 'SESHMAS24') {
-      setError('Invalid party code. Please check with your host.')
+      setError('Invalid party code. Please check your invitation.')
       return
     }
 

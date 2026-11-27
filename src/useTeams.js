@@ -1,59 +1,55 @@
 import { useState, useCallback, useMemo } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
-import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned } from './teamShuffle'
+import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned, orderTeams } from './teamShuffle'
 
 export function useTeams(playerId) {
   const [teams, setTeams] = useState([])
   const [players, setPlayers] = useState([])
-  const [scores, setScores] = useState([])
+  const [teamScores, setTeamScores] = useState([])
   const [loaded, setLoaded] = useState(false)
 
   const refetch = useCallback(async () => {
-    const [tRes, pRes, sRes] = await Promise.all([
+    const [tRes, pRes, tsRes] = await Promise.all([
       supabase.from('teams').select('*'),
       supabase.from('players').select('*'),
-      supabase.from('scores').select('*'),
+      supabase.from('team_scores').select('team_id, points'),
     ])
 
     const teamData = tRes.data || []
 
     setTeams(teamData)
     setPlayers(pRes.data || [])
-    setScores(sRes.data || [])
+    setTeamScores(tsRes.data || []) // empty if PART 5 has not been run
     setLoaded(true)
   }, [])
 
-  useLive(['teams', 'players', 'scores'], refetch)
+  useLive(['teams', 'players', 'team_scores'], refetch)
 
   // Current player
   const me = useMemo(() => players.find((p) => p.id === playerId) || null, [players, playerId])
   const myTeamId = me?.team_id || null
 
-  // Player totals map
-  const playerScores = useMemo(() => {
+  // Points belong to teams only: a team's total is the sum of its team_scores rows
+  // (round wins, quiz answers, admin adjustments).
+  const teamTotals = useMemo(() => {
     const map = {}
-    for (const s of scores) {
-      map[s.player_id] = (map[s.player_id] || 0) + s.points
-    }
+    for (const s of teamScores) map[s.team_id] = (map[s.team_id] || 0) + s.points
     return map
-  }, [scores])
+  }, [teamScores])
 
   // Enhanced teams with members, scores, and drinker info
   const enrichedTeams = useMemo(() => {
-    return teams.map((team) => {
+    const enriched = teams.map((team) => {
       const members = players
         .filter((p) => p.team_id === team.id)
         .map((p) => ({
           ...p,
-          points: playerScores[p.id] || 0,
           isDrinker: team.drinker_id === p.id,
         }))
-        .sort((a, b) => b.points - a.points)
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 
-      const totalPoints = members.reduce((sum, m) => sum + m.points, 0)
-      const maxMembers = team.max_members || 6
-      const isFull = members.length >= maxMembers
+      const totalPoints = teamTotals[team.id] || 0
       const isMyTeam = team.id === myTeamId
       const drinker = members.find((m) => m.id === team.drinker_id) || null
 
@@ -61,14 +57,15 @@ export function useTeams(playerId) {
         ...team,
         members,
         memberCount: members.length,
-        maxMembers,
-        isFull,
         isMyTeam,
         totalPoints,
         drinker,
       }
-    }).sort((a, b) => b.totalPoints - a.totalPoints)
-  }, [teams, players, playerScores, myTeamId])
+    })
+    // Stable team order (never by points) so the order can't leak the standings to guests.
+    // Admin screens sort by totalPoints themselves.
+    return orderTeams(enriched)
+  }, [teams, players, teamTotals, myTeamId])
 
   // Players with no team (late joiners), oldest first
   const unassigned = useMemo(() => {
@@ -78,7 +75,7 @@ export function useTeams(playerId) {
       .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
   }, [teams, players])
 
-  // Host actions (the host UI is gated client-side by useHost)
+  // Admin actions (the admin UI is gated client-side by players.is_admin)
   const shuffleTeams = useCallback(() => runShuffleTeams(supabase), [])
   const assignUnassigned = useCallback(() => runAssignUnassigned(supabase), [])
 
@@ -94,20 +91,6 @@ export function useTeams(playerId) {
     [],
   )
 
-  // Claim a shot forfeit (+2 points back)
-  const claimForfeitShot = useCallback(
-    async (roundLabel = 'Game Round') => {
-      if (!playerId) return { error: 'Not joined' }
-      const { error } = await supabase.from('scores').insert({
-        player_id: playerId,
-        points: 2,
-        note: `Forfeit Shot · ${roundLabel}`,
-      })
-      return { error }
-    },
-    [playerId],
-  )
-
   return {
     teams: enrichedTeams,
     myTeam: enrichedTeams.find((t) => t.isMyTeam) || null,
@@ -119,6 +102,5 @@ export function useTeams(playerId) {
     shuffleTeams,
     assignUnassigned,
     setDedicatedDrinker,
-    claimForfeitShot,
   }
 }

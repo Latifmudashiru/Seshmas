@@ -1,5 +1,5 @@
 // Floating "Sesh Quiz is live" strip shown to everyone while a question or reveal is on.
-export default function QuizLiveBanner({ summary, isHost = false, raised = false, onOpen }) {
+export default function QuizLiveBanner({ summary, isAdmin = false, raised = false, onOpen }) {
   const total = summary?.runQuestionCount || summary?.questionCount || 0
   const n = summary?.questionNumber || 0
   const progress = `Question ${n} of ${total || '?'}`
@@ -13,7 +13,7 @@ export default function QuizLiveBanner({ summary, isHost = false, raised = false
         <span>{sub}</span>
       </div>
       <button type="button" className="quiz-banner-btn" onClick={onOpen}>
-        {isHost ? 'Open' : 'Join'}
+        {isAdmin ? 'Open' : 'Join'}
       </button>
     </div>
   )

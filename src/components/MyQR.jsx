@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useStandings } from '../useStandings'
+import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
-import HostAccess from './HostAccess'
 import { IconLogout, IconEdit, IconInstagram, IconExternal } from './Icons'
 import { supabase } from '../supabase'
 import { normalizeHandle } from '../socials'
 
-export default function MyQR({ playerId, onLeave, teamsState, onOpenHost }) {
-  const { ranked } = useStandings()
-  const me = ranked.find((p) => p.id === playerId)
+export default function MyQR({ playerId, onLeave, teamsState }) {
+  const { players } = usePlayers()
+  const me = players.find((p) => p.id === playerId)
   const myTeam = teamsState?.myTeam
 
   const [isEditing, setIsEditing] = useState(false)
@@ -22,7 +21,7 @@ export default function MyQR({ playerId, onLeave, teamsState, onOpenHost }) {
   const [saveError, setSaveError] = useState('')
 
   // Re-sync the form when the saved name / instagram change. Compare primitive values, not `me`:
-  // useStandings builds fresh row objects on every render, so an effect keyed on [me] reset the
+  // usePlayers builds fresh row objects on every render, so an effect keyed on [me] reset the
   // form (and re-rendered) on every render, wiping whatever the guest was typing.
   const meName = me?.name || ''
   const meInstagram = me?.instagram || ''
@@ -149,10 +148,6 @@ export default function MyQR({ playerId, onLeave, teamsState, onOpenHost }) {
             </span>
           </div>
           <div>
-            <span className="vip-pass-label">POINTS</span>
-            <span className="vip-pass-val">{me?.total || 0} PTS</span>
-          </div>
-          <div>
             <span className="vip-pass-label">ROLE</span>
             <span className="vip-pass-val text-gold">
               {myTeam?.drinker_id === me?.id ? 'Drinker' : 'Member'}
@@ -209,9 +204,6 @@ export default function MyQR({ playerId, onLeave, teamsState, onOpenHost }) {
           </button>
         </form>
       )}
-
-      {/* Host access: secret host code unlocks host controls on this device */}
-      <HostAccess onOpenHost={onOpenHost} />
 
       {/* Sign Out Action */}
       <p className="center footer-action">

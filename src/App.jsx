@@ -7,10 +7,22 @@ import Shell from './components/Shell'
 import DemoBanner from './components/DemoBanner'
 import FestiveAtmosphere from './components/FestiveAtmosphere'
 import Profile from './components/Profile'
+import TvDisplay from './components/TvDisplay'
 
 const KEY = 'seshmas_player_id'
 
+// /?tv is the big-screen display: no login, no party code, read-only.
+const isTvMode = () => new URLSearchParams(window.location.search).has('tv')
+
 export default function App() {
+  if (isTvMode()) {
+    return (
+      <div className="app">
+        <FestiveAtmosphere />
+        <TvDisplay />
+      </div>
+    )
+  }
   return (
     <div className="app">
       {DEMO_MODE && <DemoBanner />}

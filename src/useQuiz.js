@@ -10,7 +10,6 @@ import {
   fetchQuestions,
   fetchQuizState,
   loadSampleQuestions,
-  moveQuestion,
   nextQuestion,
   resetQuiz,
   revealQuestion,
@@ -18,18 +17,19 @@ import {
   submitAnswer,
   updateQuestion,
 } from './quizActions'
-import { countedQuestionIds, optionCounts, quizStandings } from './quizLogic'
+import { countedQuestionIds, optionCounts, quizStandings, quizTeamStandings } from './quizLogic'
 
 const LIVE_POLL_MS = 5000 // quiz_state while a question/reveal is on screen
 const IDLE_POLL_MS = 15000 // safety net when realtime silently drops
-const ANSWER_POLL_MS = 4000 // host only, while a question is open
+const ANSWER_POLL_MS = 4000 // admin only, while a question is open
 const ANSWER_THROTTLE_MS = 500 // collapse a burst of realtime answer events into one fetch
 const LOCKED_MSG = 'Editing is locked while the quiz is running.'
 
 // Runs ONCE in Shell. Owns quiz_state, quiz_questions and the answers of the current run, and
 // exposes derived values plus stable `actions`. Players come from the caller (their rows carry
 // big base64 selfies, so we never fetch them here).
-export function useQuiz({ playerId, players, isHost }) {
+// `watchAnswers` lets a passive viewer (the TV display) keep the answer count fresh without being an admin.
+export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = false }) {
   const [state, setState] = useState(null)
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState([])
@@ -46,14 +46,14 @@ export function useQuiz({ playerId, players, isHost }) {
   const statusRef = useRef('idle')
   const pendingRef = useRef(null)
   const busyRef = useRef(false)
-  const isHostRef = useRef(isHost)
+  const isAdminRef = useRef(isAdmin)
   const stateSeq = useRef({ issued: 0, applied: 0 })
   const answersSeq = useRef({ issued: 0, applied: 0 })
   const answersTimer = useRef(null)
 
   useEffect(() => {
-    isHostRef.current = isHost
-  }, [isHost])
+    isAdminRef.current = isAdmin
+  }, [isAdmin])
 
   // ---------- fetchers ----------
 
@@ -160,10 +160,10 @@ export function useQuiz({ playerId, players, isHost }) {
   }, [isLive, loadState])
 
   useEffect(() => {
-    if (!isHost || status !== 'question') return undefined
+    if (!(isAdmin || watchAnswers) || status !== 'question') return undefined
     const id = setInterval(() => loadAnswers(runIdRef.current), ANSWER_POLL_MS)
     return () => clearInterval(id)
-  }, [isHost, status, loadAnswers])
+  }, [isAdmin, watchAnswers, status, loadAnswers])
 
   // ---------- derived ----------
 
@@ -197,11 +197,14 @@ export function useQuiz({ playerId, players, isHost }) {
 
   const answeredCount = currentAnswers.length
   const playerList = players || []
-  // the host device is the controller and does not answer
-  const totalPlayers = Math.max(0, playerList.length - (isHost && playerList.some((p) => p.id === playerId) ? 1 : 0))
+  // admins run the quiz and do not answer
+  const totalPlayers = playerList.filter((p) => !p.is_admin).length
 
-  const standings = quizStandings(answers, questionsById, countedQuestionIds(state), playerList)
+  // This run's results: individual points (admin/TV see all, a guest only their own) and per TEAM
+  const counted = countedQuestionIds(state)
+  const standings = quizStandings(answers, questionsById, counted, playerList)
   const myStanding = standings.find((s) => s.player_id === playerId) || null
+  const teamStandings = quizTeamStandings(answers, questionsById, counted, playerList, teams || [])
   const currentOptionCounts = useMemo(() => optionCounts(currentAnswers, currentQuestionId), [currentAnswers, currentQuestionId])
 
   const summary = useMemo(
@@ -211,7 +214,7 @@ export function useQuiz({ playerId, players, isHost }) {
 
   // ---------- actions ----------
 
-  // One host action at a time. Always refetches what it touched so the acting device updates instantly.
+  // One admin action at a time. Always refetches what it touched so the acting device updates instantly.
   const exec = useCallback(async (fn, refetch) => {
     if (busyRef.current) return { error: null, applied: false, skipped: true }
     busyRef.current = true
@@ -295,7 +298,6 @@ export function useQuiz({ playerId, players, isHost }) {
       add: (input) => edit(() => addQuestion(supabase, input, questionsRef.current)),
       update: (id, input) => edit(() => updateQuestion(supabase, id, input)),
       remove: (id) => edit(() => deleteQuestion(supabase, id)),
-      move: (id, delta) => edit(() => moveQuestion(supabase, questionsRef.current, id, delta)),
       loadSamples: () => edit(() => loadSampleQuestions(supabase, questionsRef.current)),
       clearError: () => setLastError(null),
     }
@@ -318,6 +320,7 @@ export function useQuiz({ playerId, players, isHost }) {
     totalPlayers,
     standings,
     myStanding,
+    teamStandings,
     currentOptionCounts,
     isLive,
     summary,
@@ -327,13 +330,13 @@ export function useQuiz({ playerId, players, isHost }) {
   }
 }
 
-// Host devices only: when the question's timer runs out, or everyone has answered, reveal it
-// (after a short beat so guests see "Answer locked"). Runs in Shell so it works wherever the host
-// is in the app. Several hosts doing this at once is safe: the transition is compare-and-set and
+// Admin devices only: when the question's timer runs out, or everyone has answered, reveal it
+// (after a short beat so guests see "Answer locked"). Runs in Shell so it works wherever the admin
+// is in the app. Several admins doing this at once is safe: the transition is compare-and-set and
 // the awarding is idempotent. Fires at most once per run + question (retries only after a failure).
-export function useQuizAutoReveal(quiz, isHost) {
+export function useQuizAutoReveal(quiz, isAdmin) {
   const { status, runId, questionNumber, currentQuestion, answeredCount, totalPlayers, actions, state } = quiz
-  const active = !!isHost && status === 'question'
+  const active = !!isAdmin && status === 'question'
   const clock = useQuestionClock(runId, state?.current_question_id || null, currentQuestion?.time_limit_s, active)
   const everyoneAnswered = totalPlayers > 0 && answeredCount >= totalPlayers
   const due = active && (clock.expired || everyoneAnswered)

@@ -3,14 +3,51 @@
 // It also mimics the bits of Postgres the app relies on: unique constraints, not-null/check/FK
 // errors (with real SQLSTATE codes) and "on delete" cascades.
 import { uuid } from './uuid.js'
-import { INITIAL_TEAMS } from './mockData.js'
 import { SEED_QUESTIONS } from './quizLogic.js'
 
 const PREFIX = 'seshmas_demo_'
 const PLAYER_KEY = 'seshmas_player_id'
-const HOST_KEY = 'seshmas_host'
-const TABLES = ['players', 'scores', 'teams', 'messages', 'quiz_questions', 'quiz_state', 'quiz_answers']
+const TABLES = [
+  'players',
+  'scores',
+  'teams',
+  'messages',
+  'quiz_questions',
+  'quiz_state',
+  'quiz_answers',
+  'games',
+  'game_state',
+  'game_rounds',
+  'team_scores',
+]
 const QUIZ_STATUSES = ['idle', 'question', 'reveal', 'finished']
+const GAME_STATUSES = ['idle', 'countdown', 'live', 'results']
+const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz']
+
+// Demo-mode admin: whoever signs up with this username (case-insensitive) becomes an admin, so the
+// admin side can be tried offline. Real deployments set players.is_admin in the database instead.
+const DEMO_ADMIN_NAME = 'latif'
+
+// The party games seeded on first load (same list as the schema's PART 5).
+const SEED_GAMES = [
+  { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz' },
+  { title: 'Beer Pong & Cup Flip', description: 'Team duel at the table', kind: 'party' },
+  { title: 'Blind Holiday Drink Tasting', description: 'Guess the holiday mixes without looking', kind: 'party' },
+  { title: 'Dance-Off & Musical Chairs', description: 'Judged live by PGLA', kind: 'party' },
+  { title: 'The SeshMas Grand Finale', description: 'Double points, double forfeits', kind: 'party' },
+]
+
+const newGameState = (nowIso) => ({
+  id: 1,
+  status: 'idle',
+  game_id: null,
+  round_id: null,
+  countdown_s: 10,
+  started_at: null,
+  tv_view: 'auto',
+  version: 0,
+  updated_at: nowIso,
+})
 
 // ---- storage (localStorage with an in-memory fallback) ----
 const memory = {}
@@ -74,12 +111,6 @@ export function resetDemo() {
     // ignore
   }
   try {
-    localStorage.removeItem(HOST_KEY)
-  } catch {
-    // ignore
-  }
-  try {
-    sessionStorage.removeItem(HOST_KEY)
     // per-tab quiz bookkeeping written by the quiz UI
     for (const k of storageKeys(sessionStorage)) if (k.startsWith('seshmas_quiz_')) sessionStorage.removeItem(k)
   } catch {
@@ -88,52 +119,27 @@ export function resetDemo() {
 }
 
 // ---- seed data (only when demo storage is empty) ----
+// No fake guests: the demo starts empty and everyone who joins is real. Teams are the real team
+// definitions and are created by ensureTables().
 function seed() {
   if (load('players') !== null) return
-  const now = Date.now()
-  const people = [
-    { name: 'Ama', snapchat: 'ama.sparkles', instagram: 'ama.okoro', tiktok: 'amaokoro' },
-    { name: 'Jordan', snapchat: 'jordan_snow', instagram: 'jordanmakes', tiktok: null },
-    { name: 'Priya', snapchat: null, instagram: 'priya.patel', tiktok: 'priyadances' },
-    { name: 'Tolu', snapchat: 'tolu.b', instagram: 'tolu_b', tiktok: 'tolub' },
-    { name: 'Sam', snapchat: 'samthesnowman', instagram: null, tiktok: null },
-  ]
-  const teams = INITIAL_TEAMS.map((t) => ({
-    id: uuid(),
-    name: t.name,
-    color: t.color,
-    tagline: t.tagline,
-    max_members: 6,
-    drinker_id: null,
-    created_at: new Date(now).toISOString(),
-  }))
-  const teamPattern = [0, 1, 2, 3, 0]
-  const players = people.map((p, i) => ({
-    id: uuid(),
-    ...p,
-    team_id: teams[teamPattern[i % teamPattern.length]].id,
-    created_at: new Date(now - (people.length - i) * 60000).toISOString(),
-  }))
-  if (players[0]) teams[0].drinker_id = players[0].id
-  if (players[1]) teams[1].drinker_id = players[1].id
-  const grid = [[1, 5, 1], [5, 1], [1, 1, 1, 5], [5, 5, 1], [1]]
-  const scores = []
-  players.forEach((p, i) => {
-    grid[i].forEach((points, j) => {
-      scores.push({
-        id: uuid(),
-        player_id: p.id,
-        points,
-        note: null,
-        award_key: null,
-        created_at: new Date(now - (30 - i * 3 - j) * 1000).toISOString(),
-      })
-    })
-  })
-  save('players', players)
-  save('scores', scores)
-  save('teams', teams)
+  save('players', [])
+  save('scores', [])
   save('messages', [])
+}
+
+// One-time clean-up of the fake guests (Ama, Jordan, Priya, Tolu, Sam) that older demo builds seeded.
+const LEGACY_SEED = new Set(['ama:ama.okoro', 'jordan:jordanmakes', 'priya:priya.patel', 'tolu:tolu_b', 'sam:'])
+function purgeLegacySeed() {
+  const players = load('players')
+  if (!Array.isArray(players) || !players.length) return
+  const isFake = (p) => LEGACY_SEED.has(String(p.name).toLowerCase() + ':' + (p.instagram || '')) && p.snapchat !== undefined
+  const fake = players.filter(isFake)
+  if (!fake.length) return
+  const gone = new Set(fake.map((p) => p.id))
+  save('players', players.filter((p) => !gone.has(p.id)))
+  save('scores', rowsOf('scores').filter((s) => !gone.has(s.player_id)))
+  save('teams', rowsOf('teams').map((t) => (gone.has(t.drinker_id) ? { ...t, drinker_id: null } : t)))
 }
 
 // Runs on every load: makes sure tables added in later versions exist (old demo storage keeps
@@ -141,39 +147,19 @@ function seed() {
 function ensureTables() {
   const now = Date.now()
 
+  // No seeded teams: the admin creates them in the app. Only backfill columns on old rows.
   const teams = load('teams')
-  if (!teams || !teams.length) {
-    save(
-      'teams',
-      INITIAL_TEAMS.map((t) => ({
-        id: uuid(),
-        name: t.name,
-        color: t.color,
-        tagline: t.tagline,
-        max_members: 6,
-        drinker_id: null,
-        created_at: new Date(now).toISOString(),
-      })),
-    )
+  if (teams === null) {
+    save('teams', [])
   } else {
     let changed = false
     const fixed = teams.map((t) => {
-      const known = INITIAL_TEAMS.find((it) => it.name === t.name)
       const out = { ...t }
-      if (out.tagline == null && known?.tagline) {
-        out.tagline = known.tagline
-        changed = true
-      } else if (out.tagline === undefined) {
-        out.tagline = null
-        changed = true
-      }
-      if (out.max_members === undefined) {
-        out.max_members = 6
-        changed = true
-      }
-      if (out.drinker_id === undefined) {
-        out.drinker_id = null
-        changed = true
+      for (const [col, val] of [['tagline', null], ['color', null], ['max_members', 6], ['drinker_id', null]]) {
+        if (out[col] === undefined) {
+          out[col] = val
+          changed = true
+        }
       }
       return out
     })
@@ -215,6 +201,34 @@ function ensureTables() {
 
   if (load('quiz_answers') === null) save('quiz_answers', [])
   if (load('messages') === null) save('messages', [])
+
+  purgeLegacySeed()
+
+  // players.is_admin (new column): backfill old rows
+  const players = load('players')
+  if (Array.isArray(players) && players.some((p) => p.is_admin === undefined)) {
+    save('players', players.map((p) => (p.is_admin === undefined ? { ...p, is_admin: false } : p)))
+  }
+
+  if (load('games') === null) {
+    save(
+      'games',
+      SEED_GAMES.map((g, i) => ({
+        id: uuid(),
+        position: i,
+        title: g.title,
+        description: g.description,
+        kind: g.kind,
+        active: true,
+        created_at: new Date(now + i).toISOString(),
+      })),
+    )
+  }
+  const gs = load('game_state')
+  if (!gs || !gs.length) save('game_state', [newGameState(new Date(now).toISOString())])
+  else if (gs.some((r) => r.tv_view === undefined)) save('game_state', gs.map((r) => (r.tv_view === undefined ? { ...r, tv_view: 'auto' } : r)))
+  if (load('game_rounds') === null) save('game_rounds', [])
+  if (load('team_scores') === null) save('team_scores', [])
 }
 
 // Exported so tests can re-seed after resetDemo().
@@ -262,9 +276,9 @@ function rowDefaults(table) {
   const now = new Date().toISOString()
   switch (table) {
     case 'teams':
-      return { id: uuid(), created_at: now, max_members: 6, drinker_id: null, tagline: null }
+      return { id: uuid(), created_at: now, max_members: 6, drinker_id: null, tagline: null, color: null }
     case 'players':
-      return { id: uuid(), created_at: now, team_id: null }
+      return { id: uuid(), created_at: now, team_id: null, is_admin: false }
     case 'scores':
       return { id: uuid(), created_at: now, note: null, award_key: null }
     case 'quiz_questions':
@@ -281,6 +295,24 @@ function rowDefaults(table) {
         version: 0,
         updated_at: now,
       }
+    case 'games':
+      return { id: uuid(), created_at: now, position: 0, description: null, kind: 'party', active: true }
+    case 'game_state':
+      return newGameState(now)
+    case 'game_rounds':
+      return {
+        id: uuid(),
+        created_at: now,
+        game_id: null,
+        winner_team_id: null,
+        loser_team_id: null,
+        pick_count: 0,
+        picked_player_ids: [],
+        started_at: null,
+        ended_at: null,
+      }
+    case 'team_scores':
+      return { id: uuid(), created_at: now, round_id: null, note: null, award_key: null }
     default:
       return { id: uuid(), created_at: now }
   }
@@ -290,7 +322,9 @@ function rowDefaults(table) {
 const UNIQUE = {
   teams: [['name']],
   scores: [['award_key']],
+  team_scores: [['award_key']],
   quiz_answers: [['run_id', 'question_id', 'player_id']],
+  games: [['title']],
 }
 
 const constraintsOf = (table) => [['id'], ...(UNIQUE[table] || [])]
@@ -346,6 +380,20 @@ function checkRow(table, row, isInsert) {
     if (!isInt(row.ms_taken) || row.ms_taken < 0) return check('ms_taken')
     if (!rowsOf('players').some((p) => p.id === row.player_id)) return fk('player_id')
     if (!rowsOf('quiz_questions').some((q) => q.id === row.question_id)) return fk('question_id')
+  } else if (table === 'games') {
+    const title = typeof row.title === 'string' ? row.title : ''
+    if (title.length < 1 || title.length > 80) return check('title')
+    if (row.kind !== 'party' && row.kind !== 'quiz') return check('kind')
+  } else if (table === 'game_state') {
+    if (!GAME_STATUSES.includes(row.status)) return check('status')
+    if (!isInt(row.countdown_s) || row.countdown_s < 3 || row.countdown_s > 60) return check('countdown_s')
+    if (!TV_VIEWS.includes(row.tv_view)) return check('tv_view')
+    if (row.game_id != null && !rowsOf('games').some((g) => g.id === row.game_id)) return fk('game_id')
+  } else if (table === 'game_rounds') {
+    if (typeof row.game_title !== 'string' || !row.game_title) return notNull('column "game_title"')
+  } else if (table === 'team_scores') {
+    if (row.team_id == null || row.points == null) return notNull('a required column of "team_scores"')
+    if (!rowsOf('teams').some((t) => t.id === row.team_id)) return fk('team_id')
   }
   return null
 }
@@ -388,6 +436,29 @@ function cascadeAfterDelete(table, removed) {
       notify('teams')
     }
   } else if (table === 'teams') {
+    const ts = rowsOf('team_scores')
+    const keptTs = ts.filter((r) => !gone.has(r.team_id))
+    if (keptTs.length !== ts.length) {
+      save('team_scores', keptTs)
+      notify('team_scores')
+    }
+    const rounds = rowsOf('game_rounds')
+    let roundsChanged = false
+    const fixedRounds = rounds.map((r) => {
+      if (gone.has(r.winner_team_id) || gone.has(r.loser_team_id)) {
+        roundsChanged = true
+        return {
+          ...r,
+          winner_team_id: gone.has(r.winner_team_id) ? null : r.winner_team_id,
+          loser_team_id: gone.has(r.loser_team_id) ? null : r.loser_team_id,
+        }
+      }
+      return r
+    })
+    if (roundsChanged) {
+      save('game_rounds', fixedRounds)
+      notify('game_rounds')
+    }
     const players = rowsOf('players')
     let changed = false
     const fixed = players.map((p) => {
@@ -400,6 +471,36 @@ function cascadeAfterDelete(table, removed) {
     if (changed) {
       save('players', fixed)
       notify('players')
+    }
+  } else if (table === 'games') {
+    for (const name of ['game_state', 'game_rounds']) {
+      const rows = rowsOf(name)
+      let changed = false
+      const fixed = rows.map((r) => {
+        if (r.game_id != null && gone.has(r.game_id)) {
+          changed = true
+          return { ...r, game_id: null }
+        }
+        return r
+      })
+      if (changed) {
+        save(name, fixed)
+        notify(name)
+      }
+    }
+  } else if (table === 'game_rounds') {
+    const ts = rowsOf('team_scores')
+    let changed = false
+    const fixed = ts.map((r) => {
+      if (r.round_id != null && gone.has(r.round_id)) {
+        changed = true
+        return { ...r, round_id: null }
+      }
+      return r
+    })
+    if (changed) {
+      save('team_scores', fixed)
+      notify('team_scores')
     }
   } else if (table === 'quiz_questions') {
     const answers = rowsOf('quiz_answers')
@@ -597,6 +698,15 @@ class Builder {
           row.created_at = new Date(last).toISOString()
         }
       }
+      if (table === 'players') {
+        // demo only: signing up as "Latif" makes you an admin (see DEMO_ADMIN_NAME)
+        incoming.forEach((row, i) => {
+          const given = (Array.isArray(this.payload) ? this.payload[i] : this.payload) || {}
+          if (given.is_admin === undefined && String(row.name || '').trim().toLowerCase() === DEMO_ADMIN_NAME) {
+            row.is_admin = true
+          }
+        })
+      }
       // validate the whole batch first (including duplicates inside it): no partial writes
       const working = [...all]
       for (const row of incoming) {
@@ -722,6 +832,11 @@ seedDemo()
 
 export const demoClient = {
   from: (table) => new Builder(table),
+  // the only RPC the app calls: the server clock (here: this device's clock)
+  rpc: async (fn) =>
+    fn === 'server_now'
+      ? { data: new Date().toISOString(), error: null }
+      : { data: null, error: { message: 'Unknown function ' + fn } },
   channel: () => makeChannel(),
   removeChannel: async (ch) => {
     ch?._unsubscribe?.()

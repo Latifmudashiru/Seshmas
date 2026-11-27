@@ -152,7 +152,7 @@ function QuestionForm({ initial, locked, onSave, onCancel }) {
   )
 }
 
-export default function QuizEditor({ quiz, isHost, onBack }) {
+export default function QuizEditor({ quiz, isAdmin, onBack }) {
   const { questions, status, loaded, available, actions, busy } = quiz
   const [form, setForm] = useState(null) // null | draft (id null = new, shown on top)
   const [notice, setNotice] = useState(null)
@@ -178,14 +178,14 @@ export default function QuizEditor({ quiz, isHost, onBack }) {
     </header>
   )
 
-  if (!isHost) {
+  if (!isAdmin) {
     return (
       <div className="profile-view quiz-view">
         {header}
         <div className="overlay-scroll">
           <div className="quiz-body">
             <div className="quiz-card luxury-card">
-              <p className="quiz-muted">Only hosts can edit questions.</p>
+              <p className="quiz-muted">Only admins can edit questions.</p>
               <button type="button" className="btn-luxury-outline quiz-btn-block" onClick={onBack}>
                 Back
               </button>
@@ -232,11 +232,6 @@ export default function QuizEditor({ quiz, isHost, onBack }) {
     const res = await actions.remove(q.id)
     if (res?.error) toast(res.error)
     else if (form && form.id === q.id) setForm(null)
-  }
-
-  async function handleMove(q, delta) {
-    const res = await actions.move(q.id, delta)
-    if (res?.error) toast(res.error)
   }
 
   async function handleSamples() {
@@ -318,24 +313,6 @@ export default function QuizEditor({ quiz, isHost, onBack }) {
                       Answer: {OPTION_LETTERS[q.correct_index]} · {q.options?.[q.correct_index]}
                     </p>
                     <div className="quiz-q-actions">
-                      <button
-                        type="button"
-                        className="btn-luxury-outline quiz-mini-btn"
-                        onClick={() => handleMove(q, -1)}
-                        disabled={off || i === 0}
-                        aria-label={`Move question ${i + 1} up`}
-                      >
-                        Up
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-luxury-outline quiz-mini-btn"
-                        onClick={() => handleMove(q, 1)}
-                        disabled={off || i === n - 1}
-                        aria-label={`Move question ${i + 1} down`}
-                      >
-                        Down
-                      </button>
                       <button
                         type="button"
                         className="btn-luxury-outline quiz-mini-btn"

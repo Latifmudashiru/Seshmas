@@ -1,0 +1,834 @@
+/* ============================================================
+   Admin side, guest game lock, and the Games-tonight cards.
+   Classes prefixed admin-, gl- (game lock) and dash-game-.
+   Uses design tokens from design-system.css. Builds on host.css.
+   ============================================================ */
+
+/* ---------- Admin panel tabs ---------- */
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.admin-tab {
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.admin-tab.active {
+  background: rgba(221, 168, 58, 0.16);
+  border-color: var(--border-gold);
+  color: var(--gold-light);
+}
+
+/* ---------- Slim banner for admins while a round is on ---------- */
+.admin-game-banner {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 32px);
+  max-width: calc(var(--max-width, 560px) - 32px);
+  margin: 4px auto 0;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-gold);
+  background: rgba(221, 168, 58, 0.12);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-game-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.admin-game-banner-text strong {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-game-banner-text span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.admin-game-banner-go {
+  flex: none;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold-light);
+}
+
+/* ---------- Form controls ---------- */
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-field > span {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.admin-input,
+.admin-select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 16px;
+  min-width: 0;
+}
+
+.admin-input:focus,
+.admin-select:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.admin-select option,
+.admin-select optgroup {
+  color: #111;
+}
+
+.admin-chip-row {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-chip {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-chip:active {
+  background: var(--surface-active);
+}
+
+.admin-btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-btn-row > * {
+  flex: 1;
+  min-height: 46px;
+}
+
+.admin-mini-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.admin-mini-btn.is-danger {
+  color: #ffa5b2;
+  border-color: rgba(200, 30, 50, 0.4);
+}
+
+.admin-pill {
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-gold);
+  background: rgba(221, 168, 58, 0.12);
+  color: var(--gold-light);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  vertical-align: middle;
+}
+
+.admin-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
+.admin-rank {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+}
+
+.admin-points {
+  flex: none;
+  min-width: 36px;
+  text-align: right;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.admin-danger {
+  gap: 10px;
+}
+
+.host-person-row.is-static {
+  cursor: default;
+}
+
+/* ---------- Teams ---------- */
+.admin-team-row {
+  align-items: flex-start;
+  padding: 10px 0;
+}
+
+.admin-drinker-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.admin-drinker-label .admin-select {
+  min-height: 38px;
+  font-size: 14px;
+  flex: 1;
+}
+
+/* ---------- Guests ---------- */
+.admin-guest-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-guest-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-guest-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.admin-guest-text strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.admin-guest-actions {
+  display: flex;
+  gap: 8px;
+  padding-left: 50px;
+}
+
+/* ---------- Games ---------- */
+.admin-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-status-title {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.admin-status-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.admin-status-pill.is-countdown,
+.admin-status-pill.is-live {
+  color: var(--gold-light);
+  border-color: var(--border-gold);
+  background: rgba(221, 168, 58, 0.14);
+}
+
+.admin-status-pill.is-results {
+  color: #7de3a8;
+  border-color: rgba(46, 213, 115, 0.45);
+  background: rgba(46, 213, 115, 0.12);
+}
+
+.admin-count {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--gold-light);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-pick strong {
+  font-family: var(--font-heading);
+  font-size: 15px;
+}
+
+.admin-pick span {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.admin-pick.is-picked {
+  border-color: var(--gold);
+  background: rgba(221, 168, 58, 0.14);
+  box-shadow: var(--glow-gold);
+}
+
+.admin-game-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-game-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-game-item.is-off .admin-game-main {
+  opacity: 0.55;
+}
+
+.admin-game-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-game-main strong {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.admin-game-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.admin-game-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-game-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-redraw {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- Round history ---------- */
+.admin-round-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-round {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.admin-round:last-child {
+  border-bottom: 0;
+}
+
+.admin-round-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-primary);
+}
+
+.admin-round-head span {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.admin-round-picked {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Dashboard: games tonight (view only) ---------- */
+.dash-games-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-game-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: default;
+}
+
+.dash-game-card.is-current {
+  border-color: var(--gold);
+  box-shadow: var(--glow-gold);
+}
+
+.dash-game-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-game-text strong {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.dash-game-text span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.dash-games-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ============================================================
+   Guest game lock (countdown / live / results)
+   ============================================================ */
+.game-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  background: var(--wash);
+  padding-top: var(--safe-t);
+  animation: overlay-in 0.18s ease-out both;
+}
+
+.game-lock-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.game-lock-body.is-quiz > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.game-lock-footer {
+  flex: none;
+  padding: 10px 16px calc(var(--safe-b) + 14px);
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid var(--border);
+  background: rgba(8, 3, 4, 0.55);
+}
+
+.gl-ig-btn {
+  width: 100%;
+  max-width: 420px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gl-center {
+  margin: auto;
+  width: 100%;
+  max-width: 520px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.gl-count-wrap {
+  position: relative;
+  min-height: clamp(140px, 42vw, 240px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gl-count {
+  font-family: var(--font-display);
+  font-size: clamp(120px, 42vw, 220px);
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(135deg, var(--gold-highlight), var(--gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 28px rgba(221, 168, 58, 0.45));
+}
+
+.gl-count.is-go {
+  font-size: clamp(96px, 34vw, 180px);
+}
+
+.gl-title {
+  font-family: var(--font-heading);
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.gl-title-big {
+  font-size: 32px;
+  color: var(--gold-light);
+}
+
+.gl-desc {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 34ch;
+}
+
+.gl-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.gl-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-gold);
+  background: rgba(221, 168, 58, 0.14);
+  color: var(--gold-light);
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+/* results reveal */
+.gl-results {
+  gap: 12px;
+}
+
+.gl-winner {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.gl-winner strong {
+  font-family: var(--font-heading);
+}
+
+.gl-loser {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+
+.gl-loser-label {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--text-tertiary);
+}
+
+.gl-loser-name {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 11vw, 56px);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 30px currentColor;
+}
+
+.gl-drawn-label {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--gold-light);
+}
+
+.gl-me {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--gold-highlight);
+}
+
+.gl-picked {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px 14px;
+}
+
+.gl-picked-item {
+  width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.gl-picked-item strong {
+  font-size: 14px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.gl-picked-item.is-me > :first-child {
+  box-shadow: 0 0 0 3px var(--gold), var(--glow-gold-intense);
+  border-radius: 50%;
+}
+
+/* guest Instagram list */
+.gl-ig {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gl-ig-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 4px 0 0;
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gl-ig-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-tertiary);
+}
+
+.gl-ig-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 14px;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.gl-ig-row.is-none {
+  opacity: 0.6;
+}
+
+.gl-ig-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gl-ig-text strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.gl-ig-text span {
+  font-size: 13px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.gl-ig-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold-light);
+}
+
+/* ---------- Team editor ---------- */
+.admin-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.admin-swatch.is-picked {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.admin-team-edit {
+  flex: 1;
+  min-width: 0;
+}
+
+.host-team-row.is-editing {
+  align-items: stretch;
+}
+
+.admin-move-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-move-select {
+  flex: none;
+  width: 44%;
+  min-height: 40px;
+  font-size: 14px;
+}

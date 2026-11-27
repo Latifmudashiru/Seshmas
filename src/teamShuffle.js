@@ -1,16 +1,15 @@
-// Host-driven team shuffling. Pure planning helpers + two client-driven actions.
-import { INITIAL_TEAMS } from './mockData.js'
+// Admin-driven team shuffling. Pure planning helpers + two client-driven actions.
+// Teams are whatever the admin created: nothing here knows any team by name.
 
 const msg = (e) => (e ? e.message || String(e) : null)
 
-// Teams in the fixed INITIAL_TEAMS order (unknown names last, alphabetical).
+// Teams in a stable order that never depends on points: oldest first, then by name.
 export function orderTeams(teams) {
-  const order = INITIAL_TEAMS.map((t) => t.name)
-  const rank = (t) => {
-    const i = order.indexOf(t.name)
-    return i === -1 ? order.length : i
-  }
-  return [...(teams || [])].sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)))
+  return [...(teams || [])].sort(
+    (a, b) =>
+      String(a.created_at || '').localeCompare(String(b.created_at || '')) ||
+      String(a.name).localeCompare(String(b.name)),
+  )
 }
 
 // Unbiased Fisher-Yates shuffle (returns a new array).
@@ -23,7 +22,7 @@ export function fisherYates(list, rng = Math.random) {
   return a
 }
 
-// Shuffle everyone, then deal round-robin: 13 players over 4 teams -> 4/3/3/3.
+// Shuffle everyone, then deal round-robin: 13 players over 4 teams -> 4/3/3/3 (any number of teams).
 export function planShuffle(playerIds, teamIds, rng = Math.random) {
   const plan = Object.fromEntries(teamIds.map((id) => [id, []]))
   if (!teamIds.length) return plan
@@ -55,7 +54,7 @@ export function pickDrinker(memberIds, rng = Math.random) {
 // NOTE: select explicit columns for players. Rows hold large base64 selfies we don't want to pull.
 async function fetchTeamsAndPlayers(client) {
   const [t, p] = await Promise.all([
-    client.from('teams').select('id,name,max_members,drinker_id'),
+    client.from('teams').select('id,name,drinker_id,created_at'),
     client.from('players').select('id,team_id'),
   ])
   if (t.error) return { error: msg(t.error) }
@@ -68,7 +67,7 @@ export async function shuffleTeams(client, rng = Math.random) {
     const res = await fetchTeamsAndPlayers(client)
     if (res.error) return { error: res.error, sizes: [] }
     const { teams, players } = res
-    if (!teams.length) return { error: 'No teams found. Run PART 3 of supabase/schema.sql first.', sizes: [] }
+    if (!teams.length) return { error: 'Create some teams first.', sizes: [] }
     if (!players.length) return { error: 'Nobody has joined yet.', sizes: [] }
 
     const teamIds = teams.map((t) => t.id)
@@ -80,13 +79,9 @@ export async function shuffleTeams(client, rng = Math.random) {
       if (error) return { error: msg(error), sizes: [] }
     }
 
-    // The old per-team cap is ignored for shuffles; raise it so no team shows as over capacity.
-    const cap = Math.max(6, Math.ceil(players.length / teams.length))
+    // Teams that ended up empty must not keep an old drinker either.
     for (const id of teamIds) {
-      const { error } = await client
-        .from('teams')
-        .update({ drinker_id: pickDrinker(plan[id], rng), max_members: cap })
-        .eq('id', id)
+      const { error } = await client.from('teams').update({ drinker_id: pickDrinker(plan[id], rng) }).eq('id', id)
       if (error) return { error: msg(error), sizes: [] }
     }
 
@@ -104,7 +99,7 @@ export async function assignUnassigned(client, rng = Math.random) {
     const res = await fetchTeamsAndPlayers(client)
     if (res.error) return { error: res.error, assigned: 0, sizes: [] }
     const { teams, players } = res
-    if (!teams.length) return { error: 'No teams found. Run PART 3 of supabase/schema.sql first.', assigned: 0, sizes: [] }
+    if (!teams.length) return { error: 'Create some teams first.', assigned: 0, sizes: [] }
 
     const teamIds = teams.map((t) => t.id)
     const known = new Set(teamIds)
@@ -127,14 +122,13 @@ export async function assignUnassigned(client, rng = Math.random) {
     }
 
     // Repair drinkers even when nobody was unassigned (e.g. a drinker was deleted, so
-    // teams.drinker_id was cleared) and raise caps that are now too small.
+    // teams.drinker_id was cleared).
     for (const t of teams) {
       const patch = {}
       if (!t.drinker_id || !members[t.id].includes(t.drinker_id)) {
         const drinker = pickDrinker(members[t.id], rng)
         if (drinker !== (t.drinker_id ?? null)) patch.drinker_id = drinker
       }
-      if (members[t.id].length > (t.max_members || 0)) patch.max_members = members[t.id].length
       if (Object.keys(patch).length) {
         const { error } = await client.from('teams').update(patch).eq('id', t.id)
         if (error) return { error: msg(error), assigned: 0, sizes: [] }

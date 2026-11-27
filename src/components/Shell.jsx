@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInbox } from '../useInbox'
-import { useStandings } from '../useStandings'
+import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
-import { useHost } from '../useHost'
+import { useAdmin } from '../useAdmin'
+import { useGame } from '../useGame'
 import { useQuiz, useQuizAutoReveal } from '../useQuiz'
 import Dashboard from './Dashboard'
 import Guests from './Guests'
 import Leaderboard from './Leaderboard'
 import MyQR from './MyQR'
 import Profile from './Profile'
-import HostPanel from './HostPanel'
+import AdminPanel from './AdminPanel'
+import GameLock from './GameLock'
 import Quiz from './Quiz'
 import QuizEditor from './QuizEditor'
 import QuizLiveBanner from './QuizLiveBanner'
@@ -33,18 +35,30 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   )
   const firstView = useRef(view)
   const inbox = useInbox(playerId)
-  const { ranked } = useStandings()
+  const { players } = usePlayers()
   const teamsState = useTeams(playerId)
-  const { isHost } = useHost()
-  const quiz = useQuiz({ playerId, players: ranked, isHost })
-  useQuizAutoReveal(quiz, isHost)
+  const { isAdmin } = useAdmin(playerId)
+  const game = useGame({ isAdmin })
+  const quiz = useQuiz({ playerId, players, teams: teamsState.teams, isAdmin })
+  useQuizAutoReveal(quiz, isAdmin)
 
-  const me = ranked.find((p) => p.id === playerId)
-  const onlineCount = ranked.filter((p) => {
-    if (p.id === playerId) return true
-    const code = p.id.charCodeAt(p.id.length - 1) || 0
-    return code % 2 === 0
-  }).length
+  const me = players.find((p) => p.id === playerId)
+
+  // When a Sesh Quiz round goes live, an admin device starts the quiz for everybody (the quiz
+  // start is compare-and-set, so two admins doing it at once is fine). Once per round.
+  const quizStartedFor = useRef(null)
+  const { actions: quizActions, available: quizAvailable, status: quizStatus } = quiz
+  const roundId = game.state?.round_id || null
+  useEffect(() => {
+    if (!isAdmin || game.status !== 'live' || game.kind !== 'quiz' || !roundId) return
+    if (!quizAvailable || (quizStatus !== 'idle' && quizStatus !== 'finished')) return
+    if (quizStartedFor.current === roundId) return
+    quizStartedFor.current = roundId
+    // On an error (e.g. no questions yet) we don't retry: the admin starts it from the Quiz section.
+    quizActions.start().then((res) => {
+      if (res?.skipped) quizStartedFor.current = null
+    })
+  }, [isAdmin, game.status, game.kind, roundId, quizAvailable, quizStatus, quizActions])
 
   useEffect(() => {
     window.history.replaceState({ view: firstView.current, depth: 0 }, '', window.location.pathname)
@@ -90,6 +104,18 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   const openProfile = (id) => push({ type: 'profile', id })
   const openQuiz = () => push({ type: 'quiz' })
   const showQuizBanner = quiz.isLive && top?.type !== 'quiz'
+  const openAdmin = () => push({ type: 'admin' })
+
+  // Guests are locked to the game screen for the whole round (countdown, live, results).
+  if (game.available && game.status !== 'idle' && !isAdmin) {
+    return (
+      <div className="shell">
+        <GameLock game={game} quiz={quiz} players={players} teams={teamsState.teams} playerId={playerId} />
+      </div>
+    )
+  }
+
+  const adminBanner = isAdmin && game.available && game.status !== 'idle'
 
   return (
     <div className={`shell ${showQuizBanner ? 'has-quiz-banner' : ''}`}>
@@ -103,14 +129,9 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             <span className="logo" style={{ fontSize: '22px' }}>SeshMas</span>
           </div>
           <div className="host-topbar-right">
-            {isHost && (
-              <button
-                type="button"
-                className="host-chip"
-                onClick={() => push({ type: 'host' })}
-                aria-label="Open host controls"
-              >
-                HOST
+            {isAdmin && (
+              <button type="button" className="host-chip" onClick={openAdmin} aria-label="Open admin controls">
+                ADMIN
               </button>
             )}
             <LiveDot live={inbox.live} />
@@ -118,18 +139,31 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
         </div>
       </header>
 
+      {adminBanner && (
+        <button type="button" className="admin-game-banner" onClick={openAdmin}>
+          <i className="status-dot-pulse" aria-hidden="true" />
+          <span className="admin-game-banner-text">
+            <strong>{game.title || 'Game'}</strong>
+            <span>
+              {game.status === 'countdown' && `Countdown · ${game.secondsLeft}s`}
+              {game.status === 'live' && 'Round live · tap to end it'}
+              {game.status === 'results' && 'Results on every phone'}
+            </span>
+          </span>
+          <span className="admin-game-banner-go">Admin</span>
+        </button>
+      )}
+
       <main className="content">
         {view.tab === 'home' && (
           <Dashboard
             guestName={me?.name}
-            guestCount={ranked.length}
-            onlineCount={onlineCount}
+            guestCount={players.length}
             onNavigate={setTab}
             teamsState={teamsState}
-            isHost={isHost}
-            onOpenHost={() => push({ type: 'host' })}
-            quizSummary={quiz.summary}
-            onOpenQuiz={openQuiz}
+            isAdmin={isAdmin}
+            onOpenAdmin={openAdmin}
+            game={game}
           />
         )}
         {(view.tab === 'guests' || view.tab === 'teams') && (
@@ -137,23 +171,15 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             playerId={playerId}
             onOpenProfile={openProfile}
             teamsState={teamsState}
+            isAdmin={isAdmin}
           />
         )}
-        {view.tab === 'board' && (
-          <Leaderboard
-            onOpenProfile={openProfile}
-            teamsState={teamsState}
-            playerId={playerId}
-            quizSummary={quiz.summary}
-            onOpenQuiz={openQuiz}
-          />
-        )}
+        {view.tab === 'board' && <Leaderboard game={game} isAdmin={isAdmin} onOpenAdmin={openAdmin} />}
         {view.tab === 'qr' && (
           <MyQR
             playerId={playerId}
             onLeave={onLeave}
             teamsState={teamsState}
-            onOpenHost={() => push({ type: 'host' })}
           />
         )}
         {showQuizBanner && !top && <div className="quiz-banner-spacer" aria-hidden="true" />}
@@ -182,7 +208,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
       </nav>
 
       {showQuizBanner && (
-        <QuizLiveBanner summary={quiz.summary} isHost={isHost} raised={!top} onOpen={openQuiz} />
+        <QuizLiveBanner summary={quiz.summary} isAdmin={isAdmin} raised={!top} onOpen={openQuiz} />
       )}
 
       {top && (
@@ -194,12 +220,17 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
               onBack={back}
               onOpenProfile={openProfile}
               teamsState={teamsState}
+              isAdmin={isAdmin}
             />
           )}
-          {top.type === 'host' && (
-            <HostPanel
+          {top.type === 'admin' && (
+            <AdminPanel
+              isAdmin={isAdmin}
+              game={game}
+              quiz={quiz}
               teamsState={teamsState}
-              quizSummary={quiz.summary}
+              players={players}
+              playerId={playerId}
               onBack={back}
               onOpenQuiz={openQuiz}
               onOpenQuizEditor={() => push({ type: 'quiz-editor' })}
@@ -209,14 +240,14 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
           {top.type === 'quiz' && (
             <Quiz
               quiz={quiz}
-              isHost={isHost}
+              isAdmin={isAdmin}
               playerId={playerId}
               onBack={back}
               onOpenEditor={() => push({ type: 'quiz-editor' })}
               onOpenProfile={openProfile}
             />
           )}
-          {top.type === 'quiz-editor' && <QuizEditor quiz={quiz} isHost={isHost} onBack={back} />}
+          {top.type === 'quiz-editor' && <QuizEditor quiz={quiz} isAdmin={isAdmin} onBack={back} />}
         </div>
       )}
     </div>

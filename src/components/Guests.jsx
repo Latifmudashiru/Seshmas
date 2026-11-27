@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useStandings } from '../useStandings'
+import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
 import TeamModal from './TeamModal'
 import { IconSearch, IconTeams, IconShot, IconCheck } from './Icons'
@@ -13,21 +13,15 @@ const onKey = (fn) => (e) => {
   }
 }
 
-export default function Guests({ playerId, onOpenProfile, teamsState }) {
-  const { ranked } = useStandings()
+export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = false }) {
+  const { players: guests } = usePlayers()
   const { teams = [], myTeam, me } = teamsState || {}
 
   const [q, setQ] = useState('')
-  const [sectionTab, setSectionTab] = useState('all') // 'all' | 'teams' | 'online'
+  const [sectionTab, setSectionTab] = useState('all') // 'all' | 'teams'
   const [showTeamModal, setShowTeamModal] = useState(false)
   const [modalFocusTeamId, setModalFocusTeamId] = useState(null)
   const [expandedTeamId, setExpandedTeamId] = useState(null)
-
-  const isOnline = (id) => {
-    if (id === playerId) return true
-    const code = id.charCodeAt(id.length - 1) || 0
-    return code % 2 === 0
-  }
 
   // Map player ID to their enriched team
   const playerTeamMap = {}
@@ -37,17 +31,13 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
     })
   })
 
-  const onlineCount = ranked.filter((p) => isOnline(p.id)).length
-
   // Filtered guest list
-  const filteredGuests = ranked.filter((p) => {
+  const filteredGuests = guests.filter((p) => {
     const team = playerTeamMap[p.id]
     const matchesQuery =
       p.name.toLowerCase().includes(q.trim().toLowerCase()) ||
       (team?.name && team.name.toLowerCase().includes(q.trim().toLowerCase()))
-    if (!matchesQuery) return false
-    if (sectionTab === 'online') return isOnline(p.id)
-    return true
+    return matchesQuery
   }).sort((a, b) => {
     if (a.id === playerId) return -1
     if (b.id === playerId) return 1
@@ -69,10 +59,10 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <h1 className="screen-title-serif">Guests & Teams</h1>
           <span className="live on" style={{ fontSize: '11px', letterSpacing: '0.06em' }}>
-            <i className="live-dot" /> {onlineCount} ACTIVE
+            <i className="live-dot" /> {guests.length} {guests.length === 1 ? 'GUEST' : 'GUESTS'}
           </span>
         </div>
-        <p>Browse party guests and peek team rosters. Teams are assigned by the host.</p>
+        <p>Browse party guests and peek team rosters. Teams are assigned by an admin.</p>
       </header>
 
       {/* ======================================================== */}
@@ -90,7 +80,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
           </div>
           <h2 className="banner-callout-title">Waiting for Your Team</h2>
           <p className="banner-callout-sub">
-            The host will shuffle every guest into a team. Your team appears here as soon as it's set.
+            The admin will put you on a team. It shows up here as soon as it's set.
           </p>
           <button
             type="button"
@@ -113,7 +103,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                 {myTeam.name}
               </strong>
               <span className="my-team-pill-members">
-                ({myTeam.memberCount} / {myTeam.maxMembers})
+                ({myTeam.memberCount})
               </span>
             </div>
           </div>
@@ -138,7 +128,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
           className={`guest-filter-pill ${sectionTab === 'all' ? 'active' : ''}`}
           onClick={() => setSectionTab('all')}
         >
-          All Guests ({ranked.length})
+          All Guests ({guests.length})
         </button>
         <button
           type="button"
@@ -148,14 +138,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
         >
           Teams & Rosters ({teams.length})
         </button>
-        <button
-          type="button"
-          aria-pressed={sectionTab === 'online'}
-          className={`guest-filter-pill ${sectionTab === 'online' ? 'active' : ''}`}
-          onClick={() => setSectionTab('online')}
-        >
-          Active Now ({onlineCount})
-        </button>
       </div>
 
       {/* ======================================================== */}
@@ -163,6 +145,12 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
       {/* ======================================================== */}
       {sectionTab === 'teams' && (
         <div className="teams-tab-container">
+          {teams.length === 0 && (
+            <div className="guest-no-team-banner luxury-card">
+              <h2 className="banner-callout-title">No teams yet</h2>
+              <p className="banner-callout-sub">The admin hasn't created any teams yet. Check back soon.</p>
+            </div>
+          )}
           <div className="teams-grid-stack">
             {teams.map((team) => {
               const isMy = team.id === myTeam?.id
@@ -188,7 +176,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                         )}
                       </div>
                       <span className="team-meta-desc">
-                        {team.memberCount} of {team.maxMembers} members · {team.totalPoints} points
+                        {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}{isAdmin ? ` · ${team.totalPoints} points` : ''}
                       </span>
                     </div>
 
@@ -218,8 +206,8 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                           <div
                             key={m.id}
                             className="pfp-thumb-wrap"
-                            title={`${m.name} (${m.points} pts)`}
-                            aria-label={`${m.name}, ${m.points} points`}
+                            title={m.name}
+                            aria-label={m.name}
                             role="button"
                             tabIndex={0}
                             onClick={() => onOpenProfile(m.id)}
@@ -263,7 +251,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                               <strong>
                                 {m.name} {m.id === me?.id && '(You)'}
                               </strong>
-                              <span>{m.isDrinker ? '🍷 Dedicated Drinker · ' : ''}{m.points} pts</span>
+                              <span>{m.isDrinker ? '🍷 Dedicated Drinker' : 'Team member'}</span>
                             </div>
                             <span className="peek-view-arrow">Profile →</span>
                           </div>
@@ -279,9 +267,9 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
       )}
 
       {/* ======================================================== */}
-      {/* 4. GUEST LIST VIEW (when 'all' or 'online' is selected)   */}
+      {/* 4. GUEST LIST VIEW (when 'all' is selected)               */}
       {/* ======================================================== */}
-      {sectionTab !== 'teams' && (
+      {sectionTab === 'all' && (
         <>
           {/* Search Bar */}
           <div className="search">
@@ -299,7 +287,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
 
           <div className="guest-cards-list">
             {filteredGuests.map((p, idx) => {
-              const online = isOnline(p.id)
               const isMe = p.id === playerId
               const team = playerTeamMap[p.id]
 
@@ -316,12 +303,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                   tabIndex={0}
                 >
                   <div className="guest-card-left">
-                    <div style={{ position: 'relative' }}>
-                      <Avatar player={p} size={50} />
-                      <span
-                        className={`guest-status-indicator ${online ? 'online' : 'offline'}`}
-                      />
-                    </div>
+                    <Avatar player={p} size={50} />
 
                     <div className="guest-card-info">
                       <div className="guest-card-title-row">
@@ -330,7 +312,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                         </strong>
                       </div>
 
-                      {/* Team Pill & Points */}
+                      {/* Team pill (points are admin-only) */}
                       <div className="guest-card-meta-row">
                         {team ? (
                           <span
@@ -378,9 +360,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
                           </span>
                         )}
 
-                        <span className="guest-card-points">
-                          {p.total || 0} pts
-                        </span>
                       </div>
                     </div>
                   </div>
@@ -402,6 +381,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState }) {
         teamsState={teamsState}
         initialTeamId={modalFocusTeamId}
         onOpenProfile={onOpenProfile}
+        isAdmin={isAdmin}
       />
     </section>
   )

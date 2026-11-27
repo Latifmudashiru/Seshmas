@@ -1,17 +1,12 @@
 import { motion } from 'framer-motion'
-import { IconTeams, IconTrophy, IconGuests, IconQR, IconShot, IconQuiz } from './Icons'
+import { IconTeams, IconGuests, IconQR, IconShot, IconTrophy } from './Icons'
 
-function quizSubtitle(s) {
-  if (!s || !s.available) return 'Coming soon'
-  const of = s.runQuestionCount || s.questionCount
-  if (s.status === 'question' || s.status === 'reveal') return `Live now · Question ${s.questionNumber} of ${of}`
-  if (s.status === 'finished') return 'Results are in'
-  return 'Live trivia on your phone · waiting for the host'
-}
-
-export default function Dashboard({ guestName, guestCount, onlineCount, onNavigate, teamsState, isHost = false, onOpenHost, quizSummary = null, onOpenQuiz }) {
+export default function Dashboard({ guestName, guestCount, onNavigate, teamsState, isAdmin = false, onOpenAdmin, game }) {
   const myTeam = teamsState?.myTeam
-  const quizLive = !!quizSummary?.available && (quizSummary.status === 'question' || quizSummary.status === 'reveal')
+  const onTeam = Math.max(0, (teamsState?.playerCount || 0) - (teamsState?.unassigned?.length || 0))
+  const activeGames = game?.activeGames || []
+  const running = game?.available && game.status !== 'idle'
+  const currentGame = running ? game.title || 'Game on' : 'Lobby'
 
   return (
     <section className="dashboard-view">
@@ -35,7 +30,7 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
         <div className="dash-party-live-status">
           <div className="live-status-item">
             <span className="live-status-lbl">GAME</span>
-            <strong className="live-status-val text-gold">Christmas Trivia</strong>
+            <strong className="live-status-val text-gold">{currentGame}</strong>
           </div>
           <div className="meta-divider-vertical" />
           <div className="live-status-item">
@@ -47,19 +42,14 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
         </div>
       </motion.div>
 
-      {/* Host-only controls shortcut */}
-      {isHost && (
+      {/* Admin-only controls shortcut */}
+      {isAdmin && (
         <div className="host-dash-card luxury-card">
-          <span className="brand-presents-text">HOST MODE</span>
-          <h2 className="host-dash-title">Host Controls</h2>
-          <p className="host-dash-text">Shuffle teams, add late arrivals and run the Sesh Quiz.</p>
-          <button
-            type="button"
-            className="btn-luxury-outline"
-            style={{ width: '100%' }}
-            onClick={onOpenHost}
-          >
-            Open host controls
+          <span className="brand-presents-text">ADMIN</span>
+          <h2 className="host-dash-title">Admin Controls</h2>
+          <p className="host-dash-text">Run games, see scores, shuffle teams and manage guests.</p>
+          <button type="button" className="btn-luxury-outline" style={{ width: '100%' }} onClick={onOpenAdmin}>
+            Open admin controls
           </button>
         </div>
       )}
@@ -78,20 +68,20 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
             role="button"
             tabIndex={0}
           >
-            <span className="metric-num-gold">{guestCount || 24}</span>
+            <span className="metric-num-gold">{guestCount}</span>
             <span className="metric-label">Guests in House</span>
             <span className="metric-arrow">Guest List →</span>
           </div>
 
           <div
             className="metric-card luxury-card"
-            onClick={() => onNavigate('guests')}
+            onClick={() => onNavigate('teams')}
             role="button"
             tabIndex={0}
           >
-            <span className="metric-num-emerald">{onlineCount || 8}</span>
-            <span className="metric-label">Active on App</span>
-            <span className="metric-arrow">Connect →</span>
+            <span className="metric-num-emerald">{onTeam}</span>
+            <span className="metric-label">On a Team</span>
+            <span className="metric-arrow">Rosters →</span>
           </div>
         </div>
       </div>
@@ -114,9 +104,11 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
                   {myTeam.name}
                 </h3>
               </div>
-              <div className="dash-team-score-badge">
-                <span>{myTeam.totalPoints} PTS</span>
-              </div>
+              {isAdmin && (
+                <div className="dash-team-score-badge">
+                  <span>{myTeam.totalPoints} PTS</span>
+                </div>
+              )}
             </div>
 
             <div className="dash-team-drinker-row">
@@ -133,7 +125,7 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
                 onClick={() => onNavigate('teams')}
                 style={{ width: '100%' }}
               >
-                View Team Roster ({myTeam.memberCount} / {myTeam.maxMembers})
+                View Team Roster ({myTeam.memberCount})
               </button>
             </div>
           </div>
@@ -147,7 +139,7 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
             <div>
               <strong style={{ fontSize: '15px', color: 'var(--gold-light)' }}>Teams Are Coming</strong>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                The host will shuffle every guest into one of the 4 teams. Peek the rosters meanwhile.
+                The admin will put you on a team. Peek the rosters meanwhile.
               </p>
             </div>
             <span className="btn-luxury-outline" style={{ flex: 'none' }}>View Teams →</span>
@@ -155,35 +147,43 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
         )}
       </div>
 
-      {/* SECTION 4: Directory & Navigation Hub */}
+      {/* SECTION 4: Games tonight (view only) */}
+      <div className="dash-section-wrap">
+        <div className="section-title-row">
+          <h2 className="dash-section-title">Games tonight</h2>
+          <span className="section-caption-tag">{activeGames.length} games</span>
+        </div>
+
+        {activeGames.length === 0 ? (
+          <div className="dash-games-empty luxury-card">
+            <IconTrophy size={18} />
+            <span>The admins haven&apos;t announced any games yet.</span>
+          </div>
+        ) : (
+          <ul className="dash-games-list">
+            {activeGames.map((g) => {
+              const isCurrent = running && game.state?.game_id === g.id
+              return (
+                <li key={g.id} className={`dash-game-card luxury-card ${isCurrent ? 'is-current' : ''}`}>
+                  <div className="dash-game-text">
+                    <strong>{g.title}</strong>
+                    {g.description && <span>{g.description}</span>}
+                  </div>
+                  {isCurrent && <span className="game-status-pill live">LIVE</span>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* SECTION 5: Quick Actions (navigation) */}
       <div className="dash-section-wrap">
         <div className="section-title-row">
           <h2 className="dash-section-title">Quick Actions</h2>
         </div>
 
         <div className="dash-quick-nav-grid">
-          <div
-            className="quick-nav-box quick-nav-quiz luxury-card"
-            onClick={() => onOpenQuiz?.()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onOpenQuiz?.()
-              }
-            }}
-            role="button"
-            tabIndex={0}
-          >
-            <div className="quick-nav-icon-wrap">
-              <IconQuiz size={20} />
-            </div>
-            <div className="quick-nav-text">
-              <strong>Sesh Quiz</strong>
-              <span>{quizSubtitle(quizSummary)}</span>
-            </div>
-            {quizLive && <span className="game-status-pill live quick-nav-quiz-pill">LIVE</span>}
-          </div>
-
           <div
             className="quick-nav-box luxury-card"
             onClick={() => onNavigate('teams')}
@@ -195,22 +195,7 @@ export default function Dashboard({ guestName, guestCount, onlineCount, onNaviga
             </div>
             <div className="quick-nav-text">
               <strong>Teams & Rosters</strong>
-              <span>4 teams · shuffled by the host</span>
-            </div>
-          </div>
-
-          <div
-            className="quick-nav-box luxury-card"
-            onClick={() => onNavigate('board')}
-            role="button"
-            tabIndex={0}
-          >
-            <div className="quick-nav-icon-wrap">
-              <IconTrophy size={20} />
-            </div>
-            <div className="quick-nav-text">
-              <strong>Tournament Games</strong>
-              <span>5 party rounds & standings</span>
+              <span>{teamsState?.teams?.length ? `${teamsState.teams.length} ${teamsState.teams.length === 1 ? 'team' : 'teams'}` : 'Teams are set by the admin'}</span>
             </div>
           </div>
 

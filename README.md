@@ -1,7 +1,7 @@
 # Seshmas
 
 A tiny Friendsmas party app: join with a party code, browse guests and their socials,
-play with a live leaderboard, DM other guests, and share your own QR code. Vite + React + Supabase.
+play admin-run games, DM other guests, and share your own QR code. Vite + React + Supabase.
 This is a first draft for testing.
 
 ## Setup
@@ -9,15 +9,14 @@ This is a first draft for testing.
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. (If you ran an older
    version before, run only the blocks you are missing: "PART 2: DIRECT MESSAGES", "PART 3: TEAMS AS REAL ROWS"
-   and "PART 4: SESH QUIZ" at the bottom. Each block is safe to re-run. PART 3 creates the 4 team rows and the
-   photo columns, so run it before anyone joins.)
+   and "PART 4: SESH QUIZ" at the bottom. Each block is safe to re-run. PART 3 creates the team columns and the
+   photo columns, so run it before anyone joins. PART 5 adds admins and games, PART 6 team-only points.)
 3. Go to **Project Settings -> API** and copy the **Project URL** and the **anon public key**.
 4. Copy `.env.example` to `.env` and fill it in:
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=your-anon-key
    VITE_PARTY_CODE=SESHMAS
-   VITE_HOST_CODE=pick-a-secret-code
    ```
 5. `npm install`
 6. `npm run dev`
@@ -28,33 +27,64 @@ Restart the dev server after editing `.env`.
 
 If `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are not set (no `.env`), the app runs in
 offline demo mode: no Supabase project needed. Data is stored in this browser's localStorage
-(keys starting `seshmas_demo_`), with a few fake guests and scores seeded on first load. Two tabs
+(keys starting `seshmas_demo_`), with no guests seeded (the teams and games are created on first load). Two tabs
 in the same browser update each other live. The party code is `SESHMAS` (or `VITE_PARTY_CODE`).
 A banner at the top has a **Reset demo** button that wipes the demo data and your player.
 Demo data is per-browser, so it is not shared between devices; scanning a QR on another phone
 will show "Player not found". Add the Supabase env vars and restart to use the real backend.
 
-## Host mode
+## Admin accounts
 
-Host controls (shuffling teams, running the Sesh Quiz) are unlocked by a secret code, set with
-`VITE_HOST_CODE`. Enter it in the app and the device becomes a host (the flag is kept on that device).
-In demo mode the code is `HOSTMAS` when `VITE_HOST_CODE` is empty, and the flag is per browser tab
-(so several demo tabs can act as different phones). On a real deployment there is no default code:
-without `VITE_HOST_CODE` host mode stays locked.
+There is no host code any more. Admins are ordinary players with `players.is_admin = true`; logging in with
+an admin's username makes you that admin (no PIN or password, by design). Set it in the database, for example:
 
-Security caveat: this is client-side only. The code ships in the JS bundle and the database policies
-are wide open, so anyone determined can act as host. Before going public, back it with real auth + RLS.
+```sql
+update players set is_admin = true where lower(name) = 'latif';
+```
 
-Guests can no longer pick a team. The host shuffles all joined players randomly and evenly into the
-4 teams, and can later add late joiners ("unassigned players") into the smallest teams.
+Admins can promote or demote other guests from **Admin -> Guests**. Admins get an ADMIN chip in the top bar and an
+"Admin Controls" card on the Party tab. The admin side has five sections:
+
+- **Games**: pick a game and a countdown (3-60 s) to start a round. Every guest phone locks to a synced countdown,
+  then a "Game on" screen (or the Sesh Quiz for the quiz game, which starts by itself). To end the round choose the
+  losing team, an optional winner (+ points) and how many players to draw; the app draws that many random members of
+  the losing team (`crypto.getRandomValues`) and shows them on every phone. Re-draw and "Back to lobby" are there too.
+  You can also add, edit, hide, reorder and delete games.
+- **Scores**: team totals, the individual quiz leaderboard, round history, manual +/- points for a team, reset (clears team and individual points). Only the Sesh Quiz awards individual points; every other game scores teams only.
+- **Teams**: create, edit and delete teams (name, a preset color, optional tagline), shuffle everyone across the teams that exist, add late arrivals, move a guest to any team (or none) by hand, set each team's dedicated drinker. There are no built-in teams.
+- **Guests**: promote/demote admins, remove a guest.
+- **Quiz**: open the quiz controls or edit the questions.
+- **TV**: open the big-screen display and choose what it shows while no game is running (see below).
+
+Guests never see standings or other people's points. During the quiz a guest sees only their own points and rank. While a round is running (countdown, live, results) a guest's phone is
+locked to the game screen; the only other thing they can open is a list of guest Instagrams.
+
+In demo mode nobody is seeded. Sign up with the username **Latif** (any capitalisation) to get an admin account;
+use another browser tab (or private window) for a guest phone.
+
+Security caveat: this is client-side only. The database policies are wide open, so anyone determined can write as an
+admin. Before going public, back it with real auth + RLS and move privileged writes into RPCs.
+
+The admin shuffles all joined players randomly and evenly across the teams they created, and can later add late joiners
+("unassigned players") into the smallest teams. Team size is never capped.
 
 ## Sesh Quiz
 
-A live quiz run by the host: everyone answers each question on their own phone. The host writes the
+A live quiz run by the admins: everyone answers each question on their own phone. The admin writes the
 questions (15 starter questions are included), then starts the quiz, reveals each answer and moves on.
 A correct answer scores 5 points plus a speed bonus of 0-5 (linear on the time left); a wrong or missing
-answer scores 0. Points are added to the main leaderboard when a question is revealed, and revealing twice
-(or from two host phones) never awards points twice.
+answer scores 0. When a question is revealed the points go to the player (`scores`) and to the player's team
+(`team_scores`); a player without a team still gets their own points. Revealing twice (or from two admin phones)
+never awards points twice (unique `award_key` on both tables).
+
+## TV display
+
+Open `/?tv` (Admin -> TV -> Open TV display) on the laptop that is plugged into the TV. It needs no login or party code,
+has no tab bar and is read-only: it follows the game and the quiz live (countdown, game on, quiz questions and
+answers, the drawn players) and never answers, advances or reveals anything itself. When no game is running it shows
+what Admin -> TV selects: Auto / Lobby (QR code, party code, games) / Team standings / Quiz leaderboard. A quiz
+started directly from the Quiz tab is shown too. The fullscreen button appears on mouse movement and hides after a
+few seconds. Needs PART 7 of `supabase/schema.sql` (`game_state.tv_view`).
 
 ## Testing on a phone
 

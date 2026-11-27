@@ -4,9 +4,6 @@ import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
 import { IconBack, IconCheck } from './Icons'
 
-const PLACES = ['gold', 'silver', 'bronze']
-const ROMAN_NUMERALS = ['I', 'II', 'III']
-
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 // ---------- small shared pieces ----------
@@ -84,25 +81,49 @@ function HostControls({ quiz, mode, notify }) {
   )
 }
 
-function MiniRows({ rows, playerId, onOpenProfile }) {
-  return rows.map((s) => (
-    <div className="rank-row" key={s.player_id}>
-      <span className="rank-num">{s.rank}</span>
-      <button type="button" className="rank-who" onClick={() => onOpenProfile?.(s.player_id)}>
-        <Avatar player={s.player || { id: s.player_id, name: s.name }} size={36} />
-        <strong>
-          {s.name}
-          {s.player_id === playerId ? ' (you)' : ''}
-        </strong>
-      </button>
-      <span className="score">{s.points}</span>
+// Admin only. Points belong to teams, so the standings are per team.
+function TeamRows({ rows }) {
+  return rows.map((t) => (
+    <div className="rank-row" key={t.team_id}>
+      <span className="rank-num">{t.rank}</span>
+      <span className="rank-who">
+        <span className="team-color-dot" style={{ backgroundColor: t.color }} />
+        <strong style={{ color: t.color }}>{t.name}</strong>
+      </span>
+      <span className="score">{t.points}</span>
     </div>
   ))
 }
 
+// Admin only. This quiz's individual points (guests only ever see their own, see OwnResult).
+function PlayerRows({ rows, onOpenProfile }) {
+  return rows.map((r) => (
+    <div className="rank-row" key={r.player_id}>
+      <span className="rank-num">{r.rank}</span>
+      <button type="button" className="rank-who" onClick={() => onOpenProfile?.(r.player_id)}>
+        <Avatar player={r.player || { id: r.player_id, name: r.name }} size={36} />
+        <strong>{r.name}</strong>
+      </button>
+      <span className="score">{r.points}</span>
+    </div>
+  ))
+}
+
+// A guest's OWN quiz numbers, never anybody else's.
+function OwnResult({ standing, label }) {
+  if (!standing) return null
+  return (
+    <div className="quiz-result luxury-card is-right" role="status">
+      <strong className="quiz-result-title">
+        {label}: {standing.points} pts · #{standing.rank}
+      </strong>
+    </div>
+  )
+}
+
 // ---------- phases ----------
 
-function IdleView({ quiz, isHost, onOpenEditor, notify }) {
+function IdleView({ quiz, isAdmin, onOpenEditor, notify }) {
   const { questions, actions, busy } = quiz
   const n = questions.length
 
@@ -116,10 +137,11 @@ function IdleView({ quiz, isHost, onOpenEditor, notify }) {
       <span className="brand-presents-text">PGLA PRESENTS</span>
       <h1 className="quiz-hero-title">Sesh Quiz</h1>
       <p className="quiz-hero-text">
-        Live trivia on your phone. Correct answers score 5 points plus up to 5 for speed, straight onto the main
-        leaderboard.
+        {isAdmin
+          ? 'Live trivia on your phone. Correct answers score 5 points plus up to 5 for speed, added to the player and to their team.'
+          : 'Live trivia on your phone. Answer right and answer fast.'}
       </p>
-      {isHost ? (
+      {isAdmin ? (
         <div className="quiz-hero-actions">
           <p className="quiz-count">{plural(n, 'question', 'questions')} ready</p>
           <button type="button" className="btn-luxury-gold" onClick={handleStart} disabled={busy || n === 0}>
@@ -132,7 +154,7 @@ function IdleView({ quiz, isHost, onOpenEditor, notify }) {
       ) : (
         <p className="quiz-waiting" role="status">
           <i className="status-dot-pulse" aria-hidden="true" />
-          Waiting for the host to start...
+          Waiting for an admin to start...
         </p>
       )}
     </div>
@@ -178,8 +200,8 @@ function GuestQuestion({ quiz, clock, notify }) {
         {answered
           ? 'Answer locked · waiting for the reveal'
           : timedOut
-            ? "Time's up · waiting for the host"
-            : 'Tap an answer. Faster answers earn more points.'}
+            ? "Time's up · waiting for an admin"
+            : 'Tap an answer. Speed counts.'}
       </p>
     </>
   )
@@ -242,7 +264,7 @@ function HostQuestion({ quiz, clock }) {
   )
 }
 
-function QuestionPhase({ quiz, isHost, clock, notify }) {
+function QuestionPhase({ quiz, isAdmin, clock, notify }) {
   if (!quiz.currentQuestion) {
     return (
       <>
@@ -252,26 +274,24 @@ function QuestionPhase({ quiz, isHost, clock, notify }) {
           </span>
           <p className="quiz-muted">This question is no longer available.</p>
         </div>
-        {isHost && <HostControls quiz={quiz} mode="question" notify={notify} />}
+        {isAdmin && <HostControls quiz={quiz} mode="question" notify={notify} />}
       </>
     )
   }
   return (
     <>
-      {isHost ? <HostQuestion quiz={quiz} clock={clock} /> : <GuestQuestion quiz={quiz} clock={clock} notify={notify} />}
-      {isHost && <HostControls quiz={quiz} mode="question" notify={notify} />}
+      {isAdmin ? <HostQuestion quiz={quiz} clock={clock} /> : <GuestQuestion quiz={quiz} clock={clock} notify={notify} />}
+      {isAdmin && <HostControls quiz={quiz} mode="question" notify={notify} />}
     </>
   )
 }
 
-function RevealPhase({ quiz, isHost, playerId, onOpenProfile, notify }) {
-  const { currentQuestion: q, myAnswer, currentOptionCounts, standings, myStanding } = quiz
-  const scored = standings.filter((s) => s.points > 0)
-  const top = scored.slice(0, 5)
-  const outside = !isHost && myStanding && !top.some((s) => s.player_id === myStanding.player_id)
+function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
+  // standings are for admins only: a guest sees whether they were right and their OWN points and rank
+  const { currentQuestion: q, myAnswer, currentOptionCounts, teamStandings, standings, myStanding } = quiz
 
   let result = null
-  if (!isHost && q) {
+  if (!isAdmin && q) {
     if (!myAnswer) {
       result = { kind: 'none', title: 'No answer this time.' }
     } else if (myAnswer.choice === q.correct_index) {
@@ -301,7 +321,7 @@ function RevealPhase({ quiz, isHost, playerId, onOpenProfile, notify }) {
         <ul className="quiz-options">
           {q.options.map((text, i) => {
             const isCorrect = q.correct_index === i
-            const mine = !isHost && myAnswer?.choice === i
+            const mine = !isAdmin && myAnswer?.choice === i
             const wrongPick = mine && !isCorrect
             const n = currentOptionCounts[i] || 0
             const cls = isCorrect ? 'is-correct' : wrongPick ? 'is-wrong' : 'is-dim'
@@ -336,24 +356,36 @@ function RevealPhase({ quiz, isHost, playerId, onOpenProfile, notify }) {
         </div>
       )}
 
-      <div className="quiz-standings luxury-card">
-        <div className="section-title-row">
-          <h2 className="dash-section-title">Quiz standings</h2>
-          <span className="section-caption-tag">SO FAR</span>
-        </div>
-        {top.length === 0 ? (
-          <p className="quiz-muted">No points yet.</p>
-        ) : (
-          <MiniRows rows={top} playerId={playerId} onOpenProfile={onOpenProfile} />
-        )}
-        {outside && (
-          <p className="quiz-you">
-            You: #{myStanding.rank} · {myStanding.points} pts
-          </p>
-        )}
-      </div>
+      {!isAdmin && <OwnResult standing={myStanding} label="You" />}
 
-      {isHost ? (
+      {isAdmin && (
+        <>
+          <div className="quiz-standings luxury-card">
+            <div className="section-title-row">
+              <h2 className="dash-section-title">Team standings</h2>
+              <span className="section-caption-tag">SO FAR</span>
+            </div>
+            {teamStandings.length === 0 || teamStandings.every((t) => t.points === 0) ? (
+              <p className="quiz-muted">No points yet.</p>
+            ) : (
+              <TeamRows rows={teamStandings} />
+            )}
+          </div>
+          <div className="quiz-standings luxury-card">
+            <div className="section-title-row">
+              <h2 className="dash-section-title">Top players</h2>
+              <span className="section-caption-tag">SO FAR</span>
+            </div>
+            {standings.filter((r) => r.points > 0).length === 0 ? (
+              <p className="quiz-muted">No points yet.</p>
+            ) : (
+              <PlayerRows rows={standings.filter((r) => r.points > 0).slice(0, 5)} onOpenProfile={onOpenProfile} />
+            )}
+          </div>
+        </>
+      )}
+
+      {isAdmin ? (
         <HostControls quiz={quiz} mode="reveal" notify={notify} />
       ) : (
         <p className="quiz-status" aria-live="polite">
@@ -364,11 +396,8 @@ function RevealPhase({ quiz, isHost, playerId, onOpenProfile, notify }) {
   )
 }
 
-function FinishedPhase({ quiz, isHost, playerId, onOpenProfile, onOpenEditor, notify }) {
-  const { standings, myStanding, actions, busy, questionNumber, runQuestionCount } = quiz
-  const scored = standings.filter((s) => s.points > 0)
-  const podium = scored.slice(0, 3)
-  const rest = scored.slice(3)
+function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
+  const { teamStandings, standings, myStanding, actions, busy, questionNumber, runQuestionCount } = quiz
 
   async function backToLobby() {
     const res = await actions.reset()
@@ -379,7 +408,7 @@ function FinishedPhase({ quiz, isHost, playerId, onOpenProfile, onOpenEditor, no
     <>
       <div className="quiz-final-head">
         <span className="brand-presents-text">SESH QUIZ</span>
-        <h1 className="quiz-hero-title">Final results</h1>
+        <h1 className="quiz-hero-title">{isAdmin ? 'Final results' : 'Quiz finished'}</h1>
         {runQuestionCount > 0 && (
           <p className="quiz-muted">
             {questionNumber < runQuestionCount
@@ -389,47 +418,42 @@ function FinishedPhase({ quiz, isHost, playerId, onOpenProfile, onOpenEditor, no
         )}
       </div>
 
-      {scored.length === 0 ? (
+      {!isAdmin ? (
+        <>
+          <OwnResult standing={myStanding} label="Your result" />
+          <div className="quiz-card luxury-card">
+            <p className="quiz-muted">Thanks for playing! The admins will take it from here.</p>
+          </div>
+        </>
+      ) : teamStandings.length === 0 && standings.length === 0 ? (
         <div className="quiz-card luxury-card">
-          <p className="quiz-muted">No one scored this time.</p>
+          <p className="quiz-muted">Nobody answered, so no points were scored.</p>
         </div>
       ) : (
         <>
-          <div className="podium quiz-podium">
-            {podium.map((s, i) => (
-              <div className={`pod pod-${i + 1} ${PLACES[i]}`} key={s.player_id}>
-                <button type="button" className="pod-who" onClick={() => onOpenProfile?.(s.player_id)}>
-                  <Avatar player={s.player || { id: s.player_id, name: s.name }} size={i === 0 ? 64 : 52} />
-                  <strong className="pod-name">{s.name}</strong>
-                </button>
-                <div className="pod-block">
-                  <span className="pod-place">{ROMAN_NUMERALS[s.rank - 1] || s.rank}</span>
-                  <span className="score">{s.points}</span>
-                  <span className="pod-pts">PTS</span>
-                </div>
-              </div>
-            ))}
+          <div className="quiz-standings luxury-card">
+            <div className="section-title-row">
+              <h2 className="dash-section-title">Team standings</h2>
+              <span className="section-caption-tag">THIS QUIZ</span>
+            </div>
+            <TeamRows rows={teamStandings} />
           </div>
 
-          {rest.length > 0 && (
-            <div className="list quiz-rest">
-              <MiniRows rows={rest} playerId={playerId} onOpenProfile={onOpenProfile} />
+          {standings.length > 0 && (
+            <div className="quiz-standings luxury-card">
+              <div className="section-title-row">
+                <h2 className="dash-section-title">Players</h2>
+                <span className="section-caption-tag">THIS QUIZ</span>
+              </div>
+              <PlayerRows rows={standings} onOpenProfile={onOpenProfile} />
             </div>
           )}
         </>
       )}
 
-      {myStanding && (
-        <div className="quiz-result luxury-card is-right" role="status">
-          <strong className="quiz-result-title">
-            Your result: #{myStanding.rank} · {myStanding.points} pts
-          </strong>
-        </div>
-      )}
+      {isAdmin && <p className="quiz-note quiz-center">Quiz points were added to each player and their team.</p>}
 
-      <p className="quiz-note quiz-center">Quiz points have been added to the main leaderboard.</p>
-
-      {isHost && (
+      {isAdmin && (
         <div className="quiz-host-controls">
           <button type="button" className="btn-luxury-gold" onClick={backToLobby} disabled={busy}>
             Back to lobby
@@ -445,7 +469,7 @@ function FinishedPhase({ quiz, isHost, playerId, onOpenProfile, onOpenEditor, no
 
 // ---------- page ----------
 
-export default function Quiz({ quiz, isHost, playerId, onBack, onOpenEditor, onOpenProfile }) {
+export default function Quiz({ quiz, isAdmin, onBack, onOpenEditor, onOpenProfile, embedded = false }) {
   const [toast, setToast] = useState(null)
   const toastTimer = useRef(null)
   const scrollRef = useRef(null)
@@ -483,41 +507,42 @@ export default function Quiz({ quiz, isHost, playerId, onBack, onOpenEditor, onO
     body = (
       <div className="quiz-card luxury-card">
         <p className="quiz-muted">
-          {isHost
+          {isAdmin
             ? 'The quiz tables are missing. Run PART 4 of supabase/schema.sql in Supabase, then reload.'
             : "Sesh Quiz isn't ready yet. Check back soon."}
         </p>
       </div>
     )
   } else if (status === 'question') {
-    body = <QuestionPhase quiz={quiz} isHost={isHost} clock={clock} notify={notify} />
+    body = <QuestionPhase quiz={quiz} isAdmin={isAdmin} clock={clock} notify={notify} />
   } else if (status === 'reveal') {
-    body = (
-      <RevealPhase quiz={quiz} isHost={isHost} playerId={playerId} onOpenProfile={onOpenProfile} notify={notify} />
-    )
+    body = <RevealPhase quiz={quiz} isAdmin={isAdmin} onOpenProfile={onOpenProfile} notify={notify} />
   } else if (status === 'finished') {
     body = (
       <FinishedPhase
         quiz={quiz}
-        isHost={isHost}
-        playerId={playerId}
+        isAdmin={isAdmin}
         onOpenProfile={onOpenProfile}
         onOpenEditor={onOpenEditor}
         notify={notify}
       />
     )
   } else {
-    body = <IdleView quiz={quiz} isHost={isHost} onOpenEditor={onOpenEditor} notify={notify} />
+    body = <IdleView quiz={quiz} isAdmin={isAdmin} onOpenEditor={onOpenEditor} notify={notify} />
   }
 
   return (
     <div className="profile-view quiz-view">
       <header className="overlay-head">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
-          <IconBack size={22} />
-        </button>
+        {embedded ? (
+          <div style={{ width: 44, flex: 'none' }} />
+        ) : (
+          <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
+            <IconBack size={22} />
+          </button>
+        )}
         <span className="overlay-title">Sesh Quiz</span>
-        <div className="quiz-head-slot">{isHost && <span className="quiz-host-tag">HOST</span>}</div>
+        <div className="quiz-head-slot">{isAdmin && <span className="quiz-host-tag">ADMIN</span>}</div>
       </header>
 
       <div className="overlay-scroll" ref={scrollRef}>

@@ -1,5 +1,5 @@
 /* ============================================================
-   Host mode + teams UI. All classes prefixed host-.
+   Admin side + teams UI + guest game lock. Classes prefixed host-, admin-, gl-.
    Uses design tokens from design-system.css.
    ============================================================ */
 
@@ -235,63 +235,4 @@
   font-size: 11px;
   color: var(--text-tertiary);
   text-align: center;
-}
-
-/* ---------- Host access (My QR) ---------- */
-.host-access-toggle-wrap {
-  margin-top: 20px;
-}
-
-.host-access-card {
-  margin-top: 20px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.host-access-label {
-  font-family: var(--font-heading);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold-light);
-}
-
-.host-access-title {
-  font-family: var(--font-heading);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.host-access-note {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text-tertiary);
-}
-
-.host-access-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.host-access-field .demo-code-pill {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.host-access-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.host-access-card .btn-luxury-gold {
-  min-height: 48px;
 }

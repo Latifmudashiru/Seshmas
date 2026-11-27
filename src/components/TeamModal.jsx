@@ -11,7 +11,7 @@ const onKey = (fn) => (e) => {
   }
 }
 
-export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, initialTeamId = null }) {
+export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, initialTeamId = null, isAdmin = false }) {
   const { teams = [], myTeam, me } = teamsState || {}
   const [expandedTeamId, setExpandedTeamId] = useState(initialTeamId)
   const [wasOpen, setWasOpen] = useState(isOpen)
@@ -64,7 +64,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
             </span>
             <h2 className="team-modal-title">Team Rosters</h2>
             <p className="team-modal-subtitle">
-              Peek rosters and member profiles. Teams are shuffled by the host.
+              Peek rosters and member profiles. Teams are set by the admin.
             </p>
           </div>
           <button type="button" className="team-modal-close" onClick={onClose} aria-label="Close team rosters">
@@ -74,6 +74,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
 
         {/* Teams List */}
         <div className="team-modal-body">
+          {teams.length === 0 && <p className="peek-empty-text">No teams yet. The admin will create them soon.</p>}
           {teams.map((team) => {
             const isMyTeam = team.id === myTeam?.id
             const isExpanded = expandedTeamId === team.id
@@ -103,11 +104,9 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                     </div>
                     <div className="team-option-tags">
                       <span className="team-capacity-pill">
-                        {team.memberCount} / {team.maxMembers} Members
+                        {team.memberCount} {team.memberCount === 1 ? 'Member' : 'Members'}
                       </span>
-                      <span className="team-score-pill">
-                        {team.totalPoints} PTS
-                      </span>
+                      {isAdmin && <span className="team-score-pill">{team.totalPoints} PTS</span>}
                     </div>
                   </div>
 
@@ -175,7 +174,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                                   {member.name} {member.id === me?.id && '(You)'}
                                 </span>
                                 <span className="peek-member-sub">
-                                  {member.isDrinker ? 'Dedicated Drinker · ' : ''}{member.points} pts
+                                  {member.isDrinker ? 'Dedicated Drinker' : 'Team member'}
                                 </span>
                               </div>
                             </div>
