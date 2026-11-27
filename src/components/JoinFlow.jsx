@@ -406,9 +406,6 @@ export default function JoinFlow({ onJoined }) {
                       </div>
                       <strong className="selfie-cta-title">Tap to Take Party Selfie</strong>
                       <span className="selfie-cta-sub">Opens your front camera instantly</span>
-                      <div className="placeholder-holiday-tag">
-                        <span>🎄 Holiday VIP Photo Pass</span>
-                      </div>
                     </div>
                   )}
 
