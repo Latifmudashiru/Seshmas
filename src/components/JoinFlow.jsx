@@ -527,9 +527,7 @@ export default function JoinFlow({ onJoined }) {
               {/* 2. Mandatory Selfie Capture */}
               <div className="form-section-card luxury-card" style={{ borderColor: !selfie ? 'rgba(221, 168, 58, 0.4)' : undefined }}>
                 <div className="section-header-row">
-                  <span className="section-number" style={{ background: selfie ? 'rgba(46, 213, 115, 0.15)' : undefined, color: selfie ? '#2ED573' : undefined }}>
-                    {selfie ? '✓' : '02'}
-                  </span>
+                  <span className="section-number">02</span>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <h2 className="section-heading">Take Your Selfie</h2>

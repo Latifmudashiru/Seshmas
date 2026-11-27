@@ -13,6 +13,17 @@ const onKey = (fn) => (e) => {
   }
 }
 
+function joinedAgo(isoString) {
+  if (!isoString) return null
+  const diff = Date.now() - new Date(isoString).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'Just joined'
+  if (mins < 60) return `Joined ${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `Joined ${hrs}h ago`
+  return `Joined ${new Date(isoString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+}
+
 export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = false }) {
   const { players: guests } = usePlayers()
   const { teams = [], myTeam, me } = teamsState || {}
@@ -56,12 +67,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
   return (
     <section className="screen">
       <header className="screen-head">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <h1 className="screen-title-serif">Guests & Teams</h1>
-          <span className="live on" style={{ fontSize: '11px', letterSpacing: '0.06em' }}>
-            <i className="live-dot" /> {guests.length} {guests.length === 1 ? 'GUEST' : 'GUESTS'}
-          </span>
-        </div>
+        <h1 className="screen-title-serif">Guests & Teams</h1>
         <p>Browse party guests and peek team rosters. Teams are assigned by an admin.</p>
       </header>
 
@@ -82,14 +88,17 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
           <p className="banner-callout-sub">
             The admin will put you on a team. It shows up here as soon as it's set.
           </p>
-          <button
+          <motion.button
             type="button"
             className="btn-luxury-gold"
             style={{ width: '100%', marginTop: 12 }}
             onClick={() => openTeamPeek(null)}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            transition={{ type: 'spring', damping: 20, stiffness: 400 }}
           >
             PEEK THE TEAMS →
-          </button>
+          </motion.button>
         </motion.div>
       ) : (
         <div className="guest-my-team-pill-card luxury-card">
@@ -107,14 +116,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn-luxury-outline"
-            style={{ fontSize: '12px', padding: '6px 12px' }}
-            onClick={() => openTeamPeek(myTeam.id)}
-          >
-            <IconTeams size={14} /> Peek Teams
-          </button>
         </div>
       )}
 
@@ -145,13 +146,18 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
       {/* ======================================================== */}
       {sectionTab === 'teams' && (
         <div className="teams-tab-container">
-          {teams.length === 0 && (
-            <div className="guest-no-team-banner luxury-card">
-              <h2 className="banner-callout-title">No teams yet</h2>
-              <p className="banner-callout-sub">The admin hasn't created any teams yet. Check back soon.</p>
+          {teams.length === 0 ? (
+            <div className="team-empty-placeholder luxury-card" style={{ padding: '36px 20px', textAlign: 'center' }}>
+              <IconTeams size={36} style={{ opacity: 0.4, margin: '0 auto 12px', display: 'block', color: 'var(--gold)' }} />
+              <h3 style={{ fontFamily: 'var(--font-heading)', color: 'var(--gold-light)', fontSize: '18px', marginBottom: '6px' }}>
+                No Teams Yet
+              </h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
+                The admin hasn't created any teams yet. Check back soon.
+              </p>
             </div>
-          )}
-          <div className="teams-grid-stack">
+          ) : (
+            <div className="teams-grid-stack">
             {teams.map((team) => {
               const isMy = team.id === myTeam?.id
               const isExpanded = expandedTeamId === team.id
@@ -263,6 +269,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
               )
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -286,7 +293,14 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
           </div>
 
           <div className="guest-cards-list">
-            {filteredGuests.map((p, idx) => {
+            {filteredGuests.length === 0 ? (
+              <div className="guest-empty-placeholder luxury-card" style={{ padding: '36px 20px', textAlign: 'center', marginTop: 8 }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: 0 }}>
+                  {q ? `No guests matching "${q}"` : 'No guests have joined the party yet.'}
+                </p>
+              </div>
+            ) : (
+              filteredGuests.map((p, idx) => {
               const isMe = p.id === playerId
               const team = playerTeamMap[p.id]
 
@@ -303,7 +317,9 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                   tabIndex={0}
                 >
                   <div className="guest-card-left">
-                    <Avatar player={p} size={50} />
+                    <div style={{ position: 'relative', flexShrink: 0 }}>
+                      <Avatar player={p} size={56} />
+                    </div>
 
                     <div className="guest-card-info">
                       <div className="guest-card-title-row">
@@ -342,6 +358,15 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                         ) : (
                           <span
                             className="guest-team-pill unassigned"
+                            style={{
+                              borderStyle: 'dashed',
+                              borderColor: 'rgba(221,168,58,0.35)',
+                              color: 'rgba(221,168,58,0.65)',
+                              background: 'rgba(221,168,58,0.05)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
                             role="button"
                             tabIndex={0}
                             onClick={(e) => {
@@ -356,33 +381,59 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                               }
                             }}
                           >
-                            Awaiting team
+                            <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'rgba(221,168,58,0.45)', flexShrink: 0 }} />
+                            Awaiting Team
                           </span>
                         )}
 
                       </div>
+
+                      {/* Join time */}
+                      {p.created_at && (
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)', opacity: 0.7, marginTop: 2, display: 'block', letterSpacing: '0.03em' }}>
+                          {joinedAgo(p.created_at)}
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   <div className="guest-card-actions">
-                    <span className="guest-card-arrow" aria-hidden="true">→</span>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontFamily: 'var(--font-heading)',
+                        letterSpacing: '0.08em',
+                        color: 'rgba(221,168,58,0.55)',
+                        border: '1px solid rgba(221,168,58,0.2)',
+                        borderRadius: '999px',
+                        padding: '4px 10px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      View →
+                    </span>
                   </div>
                 </motion.div>
               )
-            })}
+            })
+          )}
           </div>
         </>
       )}
 
       {/* Team roster peek (read-only) */}
-      <TeamModal
-        isOpen={showTeamModal}
-        onClose={() => setShowTeamModal(false)}
-        teamsState={teamsState}
-        initialTeamId={modalFocusTeamId}
-        onOpenProfile={onOpenProfile}
-        isAdmin={isAdmin}
-      />
+      <AnimatePresence>
+        {showTeamModal && (
+          <TeamModal
+            isOpen={showTeamModal}
+            onClose={() => setShowTeamModal(false)}
+            teamsState={teamsState}
+            initialTeamId={modalFocusTeamId}
+            onOpenProfile={onOpenProfile}
+            isAdmin={isAdmin}
+          />
+        )}
+      </AnimatePresence>
     </section>
   )
 }

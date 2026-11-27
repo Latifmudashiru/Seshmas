@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from './Avatar'
-import { IconShot, IconCheck } from './Icons'
+import { IconShot, IconCheck, IconTrophy } from './Icons'
 
 // Enter / Space activate a div that acts as a button.
 const onKey = (fn) => (e) => {
@@ -44,17 +44,24 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
   }
 
   return (
-    <div className="team-modal-backdrop" onClick={onClose}>
+    <motion.div
+      className="team-modal-backdrop"
+      onClick={onClose}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
       <motion.div
         className="team-modal-sheet luxury-card"
         role="dialog"
         aria-modal="true"
         aria-label="Team rosters"
         onClick={(e) => e.stopPropagation()}
-        initial={{ opacity: 0, y: 30, scale: 0.96 }}
+        initial={{ opacity: 0, y: 50, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 30, scale: 0.96 }}
-        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+        exit={{ opacity: 0, y: 50, scale: 0.95 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
       >
         {/* Modal Header */}
         <div className="team-modal-header">
@@ -74,8 +81,18 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
 
         {/* Teams List */}
         <div className="team-modal-body">
-          {teams.length === 0 && <p className="peek-empty-text">No teams yet. The admin will create them soon.</p>}
-          {teams.map((team) => {
+          {teams.length === 0 ? (
+            <div className="team-empty-placeholder luxury-card" style={{ padding: '36px 20px', textAlign: 'center', margin: '16px 0' }}>
+              <IconTrophy size={36} style={{ color: 'var(--gold)', margin: '0 auto 12px', display: 'block' }} />
+              <h3 style={{ fontFamily: 'var(--font-heading)', color: 'var(--gold-light)', fontSize: '18px', marginBottom: '6px' }}>
+                No Teams Yet
+              </h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13px', lineHeight: '1.5', margin: '0 auto', maxWidth: '280px' }}>
+                The admin hasn't created any teams yet. Please check back shortly.
+              </p>
+            </div>
+          ) : (
+            teams.map((team) => {
             const isMyTeam = team.id === myTeam?.id
             const isExpanded = expandedTeamId === team.id
 
@@ -186,9 +203,9 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                 </AnimatePresence>
               </div>
             )
-          })}
+          }))}
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   )
 }

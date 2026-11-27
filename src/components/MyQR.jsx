@@ -67,11 +67,12 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
           <button
             type="button"
             className="btn-luxury-outline"
+            style={{ fontSize: '12px', padding: '6px 14px' }}
             aria-expanded={isEditing}
             onClick={() => setIsEditing(!isEditing)}
           >
-            <IconEdit size={14} />
-            <span>{isEditing ? 'Cancel' : 'Edit Pass'}</span>
+            <IconEdit size={13} />
+            <span>{isEditing ? 'Cancel' : 'Edit'}</span>
           </button>
         </div>
         <p>Let guests scan to follow your Instagram instantly at SeshMas.</p>
@@ -85,16 +86,16 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
 
       {/* Main VIP Instagram Pass Card */}
       <div className="vip-pass-card luxury-card">
-        <div className="vip-pass-top-bar">
-          <span className="brand-presents-text">PGLA PRESENTS</span>
-          <span className="vip-tier-tag">INSTAGRAM CONNECT</span>
-        </div>
-
-        <div className="vip-pass-header">
+        <div className="vip-pass-header" style={{ alignItems: 'center', gap: 14 }}>
           <Avatar player={me} size={58} />
-          <div className="vip-pass-user">
-            <strong className="vip-pass-name">{me?.name || 'Guest'}</strong>
-            <span className="vip-pass-tier" style={{ color: myTeam?.color || 'var(--gold-light)' }}>
+          <div className="vip-pass-user" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span className="brand-presents-text" style={{ fontSize: '9px', letterSpacing: '0.24em', color: 'var(--gold)' }}>
+              PGLA PRESENTS
+            </span>
+            <span className="logo" style={{ fontSize: '26px', lineHeight: 1.1, color: 'var(--gold-light)' }}>
+              SeshMas
+            </span>
+            <span className="vip-pass-tier" style={{ color: myTeam?.color || 'var(--gold-light)', marginTop: 2 }}>
               {myTeam ? myTeam.name : 'SeshMas Attendee'}
             </span>
           </div>
@@ -158,55 +159,101 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
 
       {/* Edit Form */}
       {isEditing && (
-        <form className="profile-edit-card luxury-card" onSubmit={handleSave}>
+        <form
+          className="luxury-card"
+          style={{
+            padding: '24px 20px',
+            marginTop: 18,
+            border: '1px solid rgba(221, 168, 58, 0.35)',
+            background: 'linear-gradient(150deg, rgba(28, 9, 12, 0.95) 0%, rgba(14, 4, 6, 0.98) 100%)',
+          }}
+          onSubmit={handleSave}
+        >
           {saveError && (
-            <div className="join-error-banner" role="alert" style={{ marginBottom: 12 }}>
+            <div className="join-error-banner" role="alert" style={{ marginBottom: 14 }}>
               {saveError}
             </div>
           )}
-          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', marginBottom: 16 }}>
-            Update Your Pass
-          </h3>
 
-          <div className="input-group" style={{ marginBottom: 14 }}>
-            <label className="input-label" htmlFor="myqr-name">Display Name</label>
-            <div className="input-field">
-              <input
-                id="myqr-name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Your name"
-                required
-              />
-            </div>
+          <div style={{ marginBottom: 18 }}>
+            <span
+              className="brand-presents-text"
+              style={{
+                display: 'block',
+                fontSize: '11px',
+                letterSpacing: '0.2em',
+                color: 'var(--gold)',
+              }}
+            >
+              UPDATE YOUR PASS
+            </span>
           </div>
 
-          <div className="input-group" style={{ marginBottom: 18 }}>
-            <label className="input-label" htmlFor="myqr-instagram">
-              <IconInstagram size={15} /> Instagram Username
+          <div style={{ marginBottom: 16 }}>
+            <label
+              htmlFor="myqr-name"
+              style={{
+                display: 'block',
+                fontFamily: 'var(--font-heading)',
+                fontSize: '12px',
+                letterSpacing: '0.08em',
+                color: 'var(--gold-light)',
+                marginBottom: 8,
+                textTransform: 'uppercase',
+              }}
+            >
+              Display Name
             </label>
-            <div className="input-field">
-              <span className="input-prefix">@</span>
-              <input
-                id="myqr-instagram"
-                value={form.instagram}
-                onChange={(e) => setForm({ ...form, instagram: e.target.value })}
-                placeholder="your.instagram"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
+            <input
+              id="myqr-name"
+              className="luxury-text-input"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Your name"
+              required
+            />
+          </div>
+
+          <div style={{ marginBottom: 22 }}>
+            <label
+              htmlFor="myqr-instagram"
+              style={{
+                display: 'block',
+                fontFamily: 'var(--font-heading)',
+                fontSize: '12px',
+                letterSpacing: '0.08em',
+                color: 'var(--gold-light)',
+                marginBottom: 8,
+                textTransform: 'uppercase',
+              }}
+            >
+              Instagram Username
+            </label>
+            <div className="social-input-group" style={{ height: '52px' }}>
+              <span className="input-prefix-tag" style={{ color: 'var(--gold)', fontSize: '16px' }}>@</span>
+              <div className="social-input-inner">
+                <input
+                  id="myqr-instagram"
+                  value={form.instagram}
+                  onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+                  placeholder="your.instagram"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  style={{ fontSize: '15px' }}
+                />
+              </div>
             </div>
           </div>
 
-          <button type="submit" className="btn-luxury-gold" disabled={saving}>
+          <button type="submit" className="btn-luxury-gold" style={{ width: '100%', height: '50px' }} disabled={saving}>
             {saving ? 'SAVING...' : 'SAVE INSTAGRAM PASS'}
           </button>
         </form>
       )}
 
       {/* Sign Out Action */}
-      <p className="center footer-action">
+      <p className="center footer-action" style={{ marginTop: 32 }}>
         <button type="button" className="link danger" onClick={onLeave}>
           <IconLogout size={16} /> Sign Out / Switch Attendee
         </button>

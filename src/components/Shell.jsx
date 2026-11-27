@@ -134,7 +134,13 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
                 ADMIN
               </button>
             )}
-            <LiveDot live={inbox.live} />
+            {(view.tab === 'guests' || view.tab === 'teams') ? (
+              <span className="live on" style={{ fontSize: '11px', letterSpacing: '0.06em' }}>
+                <i className="live-dot" /> {players.length} {players.length === 1 ? 'GUEST' : 'GUESTS'}
+              </span>
+            ) : (
+              <LiveDot live={inbox.live} />
+            )}
           </div>
         </div>
       </header>

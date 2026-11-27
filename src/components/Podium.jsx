@@ -26,7 +26,13 @@ export default function Podium({ entries, showValues = false, onSelect, variant 
             {variant === 'team' ? (
               <span
                 className="pod-team-badge"
-                style={{ backgroundColor: e.color || 'var(--gold)', width: i === 0 ? 64 : 52, height: i === 0 ? 64 : 52 }}
+                style={{
+                  backgroundColor: e.color || 'var(--gold)',
+                  boxShadow: `0 4px 14px ${e.color || '#DDA83A'}66`,
+                  width: i === 0 ? 56 : 46,
+                  height: i === 0 ? 56 : 46,
+                  fontSize: i === 0 ? 22 : 18,
+                }}
                 aria-hidden="true"
               >
                 {String(e.name || '?').trim().charAt(0).toUpperCase()}
@@ -34,7 +40,7 @@ export default function Podium({ entries, showValues = false, onSelect, variant 
             ) : (
               <Avatar player={e.player || { id: e.id, name: e.name }} size={i === 0 ? 64 : 52} />
             )}
-            <strong className="pod-name" style={variant === 'team' ? { color: e.color } : undefined}>
+            <strong className="pod-name" style={variant === 'team' ? { color: e.color, fontFamily: 'var(--font-heading)' } : undefined}>
               {e.name}
             </strong>
           </>
