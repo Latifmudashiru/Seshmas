@@ -4087,3 +4087,335 @@
   .choice-login-link::after { transition: none; }
   .choice-login-link:hover::after { animation: none; }
 }
+
+/* "Not you?" switch link on the resume screen: clear click affordance */
+.resume-switch {
+  position: relative;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.12s ease;
+}
+.resume-switch::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 5px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.5;
+  transform-origin: left center;
+  transition: opacity 0.25s ease, height 0.25s ease;
+}
+.resume-switch:hover,
+.resume-switch:focus-visible {
+  color: #fff4cf;
+  background-color: rgba(221, 168, 58, 0.1);
+}
+.resume-switch:hover::after,
+.resume-switch:focus-visible::after {
+  height: 2px;
+  opacity: 1;
+  background: linear-gradient(90deg, #b8862b, #fff4cf, #b8862b);
+  animation: loginLinkSweep 0.4s ease both;
+}
+.resume-switch:focus-visible {
+  outline: 1px solid rgba(244, 219, 141, 0.6);
+  outline-offset: 2px;
+}
+.resume-switch:active {
+  transform: scale(0.95);
+  color: var(--gold);
+  background-color: rgba(221, 168, 58, 0.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resume-switch,
+  .resume-switch::after { transition: none; }
+  .resume-switch:hover::after { animation: none; }
+}
+
+/* Sign-up: "I don't drink" small-print opt-out */
+.no-drink-fine {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: -4px auto 0;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease;
+}
+.no-drink-fine:hover,
+.no-drink-fine.is-on { color: var(--gold-light); }
+.no-drink-fine input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.no-drink-fine-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid rgba(221, 168, 58, 0.6);
+  color: #1a0508;
+}
+.no-drink-fine.is-on .no-drink-fine-box {
+  background: linear-gradient(135deg, #f4db8d, #dda83a);
+  border-color: #f4db8d;
+}
+.no-drink-fine input:focus-visible + .no-drink-fine-box {
+  outline: 2px solid rgba(244, 219, 141, 0.7);
+  outline-offset: 2px;
+}
+
+/* After sign-up: tonight's games, then your team */
+.onboard-screen { padding: 24px 16px; }
+.onboard-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+.onboard-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(26px, 8vw, 34px);
+  color: #f4db8d;
+}
+.onboard-team-name {
+  color: var(--team, #f4db8d);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--team, #dda83a) 45%, transparent);
+}
+.onboard-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.onboard-empty {
+  margin: 12px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.onboard-games,
+.onboard-members {
+  list-style: none;
+  margin: 8px 0 6px;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.onboard-game {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(221, 168, 58, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+}
+.onboard-game-num {
+  flex: none;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  color: var(--gold);
+  min-width: 22px;
+}
+.onboard-game-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.onboard-game-text strong { font-size: 15px; color: #fff4e6; }
+.onboard-game-text span { font-size: 12px; color: var(--text-secondary); }
+.onboard-members li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 15px;
+  color: #fff4e6;
+}
+.onboard-members li.is-me {
+  border: 1px solid var(--team, var(--gold));
+  background: color-mix(in srgb, var(--team, #dda83a) 14%, transparent);
+}
+.onboard-btn { width: 100%; margin-top: 6px; }
+.onboard-back {
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.onboard-back:hover { color: var(--gold-light); }
+
+/* Team rosters sheet: let the list scroll inside the sheet on phones */
+.team-modal-sheet { min-height: 0; }
+.team-modal-header { flex: none; }
+.team-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+/* My QR: Tonight's photos (shared Google Drive) - slim, elegant row */
+.photo-drive {
+  margin-top: 20px;
+  padding: 12px 14px 10px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.photo-drive-row { display: flex; align-items: center; gap: 12px; }
+.photo-drive-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #f4db8d;
+  border: 1px solid rgba(221, 168, 58, 0.55);
+  background: radial-gradient(circle, rgba(221, 168, 58, 0.18), transparent 70%);
+}
+.photo-drive-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.photo-drive-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: var(--gold);
+}
+.photo-drive-title {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff4cf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photo-drive-open {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 219, 141, 0.7);
+  background: linear-gradient(135deg, #f4db8d, #dda83a);
+  color: #2a1404;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+.photo-drive-open:hover { filter: brightness(1.08); }
+.photo-drive-open:active { transform: scale(0.95); }
+.photo-drive-soon {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(221, 168, 58, 0.35);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+.photo-drive-tips-toggle {
+  align-self: flex-start;
+  margin-left: 46px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.photo-drive-tips-toggle:hover { color: var(--gold-light); }
+.photo-drive-tips {
+  margin: 0 0 2px 46px;
+  padding-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.photo-drive-tips strong { color: #fff4e6; }
+
+/* photo row: compact upload pill, title never cut off */
+.photo-drive-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.2;
+}
+.photo-drive-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 4px 14px rgba(221, 168, 58, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.photo-drive-open svg { flex: none; }
+
+/* photo row: one balanced row - icon | kicker, title, tips link | upload */
+.photo-drive { padding: 14px 14px 14px 16px; gap: 10px; }
+.photo-drive-row { align-items: center; gap: 14px; }
+.photo-drive-icon { width: 40px; height: 40px; }
+.photo-drive-text { justify-content: center; gap: 2px; }
+.photo-drive-tips-toggle {
+  margin: 2px 0 0;
+  padding: 0;
+  font-size: 11px;
+  text-align: left;
+}
+.photo-drive-open {
+  align-self: center;
+  height: 46px;
+  min-width: 112px;
+  justify-content: center;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+.photo-drive-tips {
+  margin: 0;
+  padding: 10px 12px 2px 28px;
+  border-top: 1px solid rgba(221, 168, 58, 0.15);
+}

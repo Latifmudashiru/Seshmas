@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { supabase, DEMO_MODE } from './supabase'
 import JoinFlow from './components/JoinFlow'
 import WaitingRoom from './components/WaitingRoom'
+import Onboarding from './components/Onboarding'
 import Shell from './components/Shell'
 import DemoBanner from './components/DemoBanner'
 import FestiveAtmosphere from './components/FestiveAtmosphere'
@@ -39,6 +40,8 @@ function Main() {
   const [guestName, setGuestName] = useState(() => loadSession().name || '')
   // Remembered guest after a refresh / coming back: one tap "Log back in as <name>".
   const [resumeFor, setResumeFor] = useState(null)
+  // fresh sign-ups see tonight's games, then their team, before the app
+  const [onboarding, setOnboarding] = useState(false)
 
   useEffect(() => {
     const { id: stored } = loadSession()
@@ -63,7 +66,8 @@ function Main() {
       .catch(() => setResumeFor({ id: stored, name: loadSession().name || '' }))
   }, [])
 
-  function joined(id, name) {
+  function joined(id, name, opts) {
+    setOnboarding(!!opts?.isNew)
     saveSession(id, name)
     clearJoinDraft()
     if (name) setGuestName(name)
@@ -131,6 +135,10 @@ function Main() {
     return <WaitingRoom onReady={handleWaitingReady} guestName={guestName || 'Guest'} />
   }
 
+  if (onboarding && playerId) {
+    return <Onboarding playerId={playerId} guestName={guestName} onDone={() => setOnboarding(false)} />
+  }
+
   if (!playerId) {
     // Scanned QR without having joined
     if (deepLink && !joining) {
@@ -142,8 +150,8 @@ function Main() {
     }
     return (
       <JoinFlow
-        onJoined={(id, name) => {
-          joined(id, name)
+        onJoined={(id, name, opts) => {
+          joined(id, name, opts)
         }}
       />
     )

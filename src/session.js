@@ -65,6 +65,7 @@ export function clearSession() {
     writeCookie(k, null)
   }
   clearJoinDraft()
+  clearMe()
 }
 
 // ---- half-finished join flow (code entered, on login / sign-up) ----
@@ -97,4 +98,35 @@ export function clearJoinDraft() {
   } catch {
     // ignore
   }
+}
+
+// The logged-in guest's own profile row (name, Instagram, photo), so My QR and the header can
+// show it instantly after a refresh instead of waiting for the guest list to download.
+const ME_KEY = 'seshmas_me'
+
+export function loadMe(id) {
+  try {
+    const row = JSON.parse(localStorage.getItem(ME_KEY) || 'null')
+    return row && row.id === id ? row : null
+  } catch {
+    return null
+  }
+}
+
+export function saveMe(row) {
+  if (!row?.id) return
+  try {
+    localStorage.setItem(ME_KEY, JSON.stringify(row))
+  } catch {
+    // photo too big for storage: keep the rest
+    try {
+      localStorage.setItem(ME_KEY, JSON.stringify({ ...row, photo: null, avatar_url: null }))
+    } catch {
+      /* storage unavailable */
+    }
+  }
+}
+
+export function clearMe() {
+  writeLocal(ME_KEY, null)
 }

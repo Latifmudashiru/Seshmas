@@ -407,3 +407,25 @@
   background: linear-gradient(180deg, #f4db8d, #b8862b);
   box-shadow: 0 6px 18px rgba(221, 168, 58, 0.35), 0 2px 0 rgba(0, 0, 0, 0.4);
 }
+
+/* grand podium (phone): blocks grow to fit numeral + points, names wrap to two lines */
+.podium-grand .pod-block {
+  height: auto !important;
+  padding-bottom: 12px;
+}
+.podium-grand .pod-1 .pod-block { min-height: 150px; }
+.podium-grand .pod-2 .pod-block { min-height: 118px; }
+.podium-grand .pod-3 .pod-block { min-height: 100px; }
+.podium-grand .pod-block .score { line-height: 1; }
+.podium-grand .pod-name {
+  max-width: 100%;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

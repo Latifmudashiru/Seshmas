@@ -95,16 +95,85 @@ function Countdown({ game }) {
   )
 }
 
-function Live({ game }) {
-  const { title, game: g } = game
+// "Look at the TV screen!" - shown on phones once a countdown hits 0, until the screen changes.
+function LookAtTv({ title }) {
   return (
-    <div className="gl-center">
-      <span className="gl-live-pill">
-        <i className="status-dot-pulse" aria-hidden="true" /> GAME ON
-      </span>
-      <h1 className="gl-title gl-title-big">{title || 'Game on'}</h1>
-      {g?.description && <p className="gl-desc">{g.description}</p>}
-      <p className="gl-hint">Eyes up. Play the game in the room.</p>
+    <div className="gl-center gl-look-tv">
+      <motion.div
+        className="gl-tv-icon"
+        aria-hidden="true"
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+      >
+        <svg viewBox="0 0 64 48" width="84" height="63">
+          <rect x="3" y="3" width="58" height="36" rx="5" fill="none" stroke="currentColor" strokeWidth="3.5" />
+          <path d="M22 46 h20" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="32" cy="21" r="5" fill="currentColor" />
+        </svg>
+      </motion.div>
+      <motion.h1
+        className="gl-look-title"
+        initial={{ y: 16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.15, duration: 0.4 }}
+      >
+        Look at the TV screen!
+      </motion.h1>
+      {title && <p className="gl-desc">{title}</p>}
+    </div>
+  )
+}
+
+function Live({ game }) {
+  return <LookAtTv title={game.title} />
+}
+
+// Phones in the last 5 seconds before the scheduled next game: 5..1, then "Look at the TV".
+export function PreGameLock({ phase, left, title }) {
+  const secs = Math.max(1, Math.ceil(left / 1000))
+  return (
+    <div className="game-lock" role="dialog" aria-modal="true" aria-label="Next game starting">
+      <div className="game-lock-body">
+        <AnimatePresence mode="wait">
+          {phase === 'count' ? (
+            <motion.div
+              key="count"
+              className="gl-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 1.1, filter: 'blur(8px)' }}
+              transition={{ duration: 0.3 }}
+            >
+              <span className="brand-presents-text">NEXT GAME IN</span>
+              <div className="gl-count-wrap" role="timer" aria-live="polite" aria-label={`${secs} seconds`}>
+                <AnimatePresence mode="popLayout">
+                  <motion.div
+                    key={secs}
+                    className="gl-count"
+                    initial={{ scale: 1.7, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.6, opacity: 0 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {secs}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="tv"
+              className="gl-phase"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35 }}
+            >
+              <LookAtTv title={title} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }
@@ -118,6 +187,54 @@ function Results({ game, players, teams, playerId }) {
   const me = picked.some((p) => p.id === playerId)
   // changes on every (re-)draw so the reveal plays again
   const drawKey = ids.join(',')
+
+  if (round?.ended_at && !loser) {
+    const myTeamWon = winner && players.find((p) => p.id === playerId)?.team_id === winner.id
+    return (
+      <div className="gl-center gl-results">
+        <span className="brand-presents-text">GAME OVER · {title}</span>
+        {winner ? (
+          <motion.p
+            className="gl-winner"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 240, damping: 15 }}
+          >
+            Winners <strong style={{ color: winner.color }}>{winner.name}</strong>
+          </motion.p>
+        ) : (
+          <h1 className="gl-title">No winner</h1>
+        )}
+        {me ? (
+          <motion.p
+            className="gl-me"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.4, type: 'spring', stiffness: 260, damping: 14 }}
+          >
+            You&apos;re drinking. Bottoms up!
+          </motion.p>
+        ) : myTeamWon ? (
+          <p className="gl-drawn-label">Your team won. Enjoy watching!</p>
+        ) : null}
+        <p className="gl-drawn-label">{winner ? 'Everyone else drinks' : 'Everyone drinks'}</p>
+        <ul className="gl-picked" key={drawKey}>
+          {picked.map((p, i) => (
+            <motion.li
+              key={p.id}
+              initial={{ opacity: 0, y: 20, scale: 0.8 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 0.3 + i * 0.12, type: 'spring', stiffness: 240, damping: 16 }}
+            >
+              <Avatar player={p} size={44} />
+              <strong>{p.name}</strong>
+            </motion.li>
+          ))}
+        </ul>
+        <p className="gl-hint">Look at the TV screen!</p>
+      </div>
+    )
+  }
 
   if (!round || !loser) {
     return (

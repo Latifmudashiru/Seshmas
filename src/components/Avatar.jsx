@@ -62,6 +62,16 @@ export default function Avatar({ player, size = 44, className = '' }) {
     )
   }
 
+  if (!name.trim()) {
+    return (
+      <span
+        className={`avatar avatar-loading ${className}`.trim()}
+        style={{ '--size': `${size}px` }}
+        aria-hidden="true"
+      />
+    )
+  }
+
   return (
     <span
       className={`avatar ${className}`.trim()}

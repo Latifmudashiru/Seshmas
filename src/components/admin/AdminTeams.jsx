@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../supabase'
 import { TEAM_COLORS, TEAM_NAME_MAX, TEAM_TAGLINE_MAX, createTeam, deleteTeam, movePlayer, updateTeam } from '../../teamActions'
 import Avatar from '../Avatar'
+import DrinkerPanel from './DrinkerPanel'
 
 // ---------- create / edit form ----------
 
@@ -21,7 +22,7 @@ function TeamForm({ initial, onSave, onCancel, submitLabel }) {
   }
 
   return (
-    <form className="admin-game-form" onSubmit={submit}>
+    <form className="admin-game-form team-form-compact" onSubmit={submit}>
       <label className="admin-field">
         <span>Team name</span>
         <input
@@ -85,6 +86,7 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
   const [busy, setBusy] = useState(null) // 'shuffle' | 'assign' | null
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [moveQuery, setMoveQuery] = useState('')
   const {
     teams = [],
     unassigned = [],
@@ -92,7 +94,6 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
     teamsReady = false,
     shuffleTeams,
     assignUnassigned,
-    setDedicatedDrinker,
   } = teamsState || {}
   const k = unassigned.length
 
@@ -129,7 +130,7 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
 
   async function handleShuffle() {
     const ok = window.confirm(
-      `Shuffle all ${playerCount} guests into ${teams.length} ${teams.length === 1 ? 'team' : 'teams'}? Current teams and drinkers will be replaced.`,
+      `Shuffle all ${playerCount} guests into ${teams.length} ${teams.length === 1 ? 'team' : 'teams'}? Current teams will be replaced and dedicated drinkers cleared.`,
     )
     if (!ok) return
     setBusy('shuffle')
@@ -155,11 +156,13 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
     }
   }
 
-  async function handleDrinker(team, memberId) {
-    const res = await setDedicatedDrinker(team.id, memberId || null)
-    if (res?.error) notify(res.error.message || String(res.error), true)
-    else notify(memberId ? `${team.name}: drinker updated` : `${team.name}: no dedicated drinker`)
-  }
+  const mq = moveQuery.trim().toLowerCase()
+  const moveMatches = mq
+    ? players.filter((p) => {
+        const team = teams.find((t) => t.id === p.team_id)
+        return [p.name, p.instagram, team?.name].some((v) => v && String(v).toLowerCase().includes(mq))
+      })
+    : players
 
   async function handleMove(p, teamId) {
     const res = await movePlayer(supabase, p.id, teamId || null)
@@ -181,7 +184,7 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
 
         <ul className="host-team-list">
           {teams.map((t) => (
-            <li key={t.id} className={`host-team-row admin-team-row ${editingId === t.id ? 'is-editing' : ''}`}>
+            <li key={t.id} className={`host-team-row admin-team-row team-compact-row ${editingId === t.id ? 'is-editing' : ''}`}>
               {editingId === t.id ? (
                 <div className="admin-team-edit">
                   <TeamForm
@@ -194,40 +197,23 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
               ) : (
                 <>
                   <span className="team-color-dot" style={{ backgroundColor: t.color }} />
-                  <div className="host-team-text">
-                    <strong className="host-team-name" style={{ color: t.color }}>
+                  <div className="team-compact-text">
+                    <strong className="team-compact-name" style={{ color: t.color }}>
                       {t.name}
                     </strong>
-                    {t.tagline && <span className="host-team-drinker">{t.tagline}</span>}
-                    <label className="admin-drinker-label">
-                      <span>Drinker</span>
-                      <select
-                        className="admin-select"
-                        value={t.drinker_id || ''}
-                        onChange={(e) => handleDrinker(t, e.target.value)}
-                        disabled={t.memberCount === 0}
-                        aria-label={`Dedicated drinker for ${t.name}`}
-                      >
-                        <option value="">None</option>
-                        {t.members.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="admin-game-tools">
-                      <button type="button" className="admin-mini-btn" onClick={() => setEditingId(t.id)}>
-                        Edit
-                      </button>
-                      <button type="button" className="admin-mini-btn is-danger" onClick={() => remove(t)}>
-                        Delete
-                      </button>
-                    </div>
+                    <span className="team-compact-sub">
+                      {t.memberCount} {t.memberCount === 1 ? 'member' : 'members'}
+                      {t.tagline ? ` · ${t.tagline}` : ''}
+                    </span>
                   </div>
-                  <span className="host-team-count">
-                    {t.memberCount} {t.memberCount === 1 ? 'member' : 'members'}
-                  </span>
+                  <div className="team-compact-tools">
+                    <button type="button" className="team-icon-btn" onClick={() => setEditingId(t.id)} aria-label={`Edit ${t.name}`} title="Edit">
+                      ✎
+                    </button>
+                    <button type="button" className="team-icon-btn is-danger" onClick={() => remove(t)} aria-label={`Delete ${t.name}`} title="Delete">
+                      ✕
+                    </button>
+                  </div>
                 </>
               )}
             </li>
@@ -247,6 +233,8 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
           </button>
         )}
       </div>
+
+      {teamsReady && <DrinkerPanel teams={teams} notify={notify} />}
 
       {/* Shuffle + late arrivals */}
       <div className="host-card luxury-card">
@@ -302,8 +290,24 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
           <div className="section-title-row">
             <h2 className="dash-section-title">Move a guest</h2>
           </div>
+          <div className="admin-search">
+            <input
+              className="admin-input"
+              type="search"
+              value={moveQuery}
+              onChange={(e) => setMoveQuery(e.target.value)}
+              placeholder="Find a guest"
+              aria-label="Find a guest to move"
+            />
+            {moveQuery && (
+              <button type="button" className="admin-search-clear" onClick={() => setMoveQuery('')} aria-label="Clear search">
+                ×
+              </button>
+            )}
+          </div>
+          {moveMatches.length === 0 && <p className="host-note">No guest matches "{moveQuery.trim()}".</p>}
           <ul className="host-person-list">
-            {players.map((p) => (
+            {moveMatches.map((p) => (
               <li key={p.id} className="admin-move-row">
                 <Avatar player={p} size={34} />
                 <span className="host-person-name">{p.name}</span>

@@ -6,6 +6,7 @@
 // admins pressing the same button can't both move the round: the loser gets `applied: false`.
 import { uuid } from './uuid.js'
 import { clampCountdown, pickRandom } from './gameLogic.js'
+import { chooseDrinkers } from './teamShuffle.js'
 
 export const GAME_STATE_ID = 1
 
@@ -116,6 +117,8 @@ export async function startCountdown(client, state, game, seconds) {
       next_game_at: null, // the scheduled time is used up once the game actually starts
     })
     if (!res.applied) await client.from('game_rounds').delete().eq('id', roundId)
+    // every game gets two new dedicated drinkers per team, picked now and rolled on the TV
+    else await chooseDrinkers(client)
     return { error: res.error, applied: res.applied, roundId: res.applied ? roundId : null }
   } catch (e) {
     return { error: msg(e), applied: false }
@@ -205,6 +208,40 @@ export async function drawRound(client, state, opts, rand) {
   }
 }
 
+// live -> results the simple way: an admin picks the winning team (or none) and the dedicated
+// drinkers of every other team drink. No losing team and no random draw.
+export async function endWithWinner(client, state, opts) {
+  try {
+    if (!state || state.status !== 'live' || !state.round_id) return { error: 'There is no game running.', applied: false }
+    const { winnerTeamId = null, winnerPoints = 0, drinkerIds = [] } = opts || {}
+    const picked = [...new Set(drinkerIds.filter(Boolean))]
+    const upd = await client
+      .from('game_rounds')
+      .update({
+        loser_team_id: null,
+        winner_team_id: winnerTeamId || null,
+        pick_count: picked.length,
+        picked_player_ids: picked,
+        ended_at: new Date().toISOString(),
+      })
+      .eq('id', state.round_id)
+    if (upd.error) return { error: msg(upd.error), applied: false }
+    const del = await client.from('team_scores').delete().eq('round_id', state.round_id)
+    if (del.error) return { error: msg(del.error), applied: false }
+    const pts = Math.round(Number(winnerPoints) || 0)
+    if (winnerTeamId && pts !== 0) {
+      const ts = await client
+        .from('team_scores')
+        .insert({ team_id: winnerTeamId, round_id: state.round_id, points: pts, note: 'Round win' })
+      if (ts.error) return { error: msg(ts.error), applied: false }
+    }
+    const res = await cas(client, state, { status: 'results' })
+    return { error: res.error, applied: res.applied, picked }
+  } catch (e) {
+    return { error: msg(e), applied: false }
+  }
+}
+
 // Any state -> idle. A countdown that never ran leaves no round behind; a round that was live
 // but never drawn is just closed.
 export async function backToLobby(client, state) {
@@ -289,6 +326,22 @@ export async function moveGame(client, id, dir, games) {
       .filter(({ g, pos }) => (g.position ?? 0) !== pos)
     for (const { g, pos } of changed) {
       const { error } = await client.from('games').update({ position: pos }).eq('id', g.id)
+      if (error) return { error: msg(error) }
+    }
+    return { error: null }
+  } catch (e) {
+    return { error: msg(e) }
+  }
+}
+
+// Save a whole new running order (from drag and drop): positions become 0..n-1 in `ids` order.
+export async function reorderGames(client, ids, games) {
+  try {
+    const byId = Object.fromEntries((games || []).map((g) => [g.id, g]))
+    for (const [pos, id] of (ids || []).entries()) {
+      const g = byId[id]
+      if (!g || (g.position ?? 0) === pos) continue
+      const { error } = await client.from('games').update({ position: pos }).eq('id', id)
       if (error) return { error: msg(error) }
     }
     return { error: null }

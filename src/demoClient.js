@@ -140,7 +140,14 @@ function purgeLegacySeed() {
   const gone = new Set(fake.map((p) => p.id))
   save('players', players.filter((p) => !gone.has(p.id)))
   save('scores', rowsOf('scores').filter((s) => !gone.has(s.player_id)))
-  save('teams', rowsOf('teams').map((t) => (gone.has(t.drinker_id) ? { ...t, drinker_id: null } : t)))
+  save(
+    'teams',
+    rowsOf('teams').map((t) => ({
+      ...t,
+      drinker_id: gone.has(t.drinker_id) ? null : t.drinker_id,
+      drinker2_id: gone.has(t.drinker2_id) ? null : (t.drinker2_id ?? null),
+    })),
+  )
 }
 
 // Runs on every load: makes sure tables added in later versions exist (old demo storage keeps
@@ -156,7 +163,7 @@ function ensureTables() {
     let changed = false
     const fixed = teams.map((t) => {
       const out = { ...t }
-      for (const [col, val] of [['tagline', null], ['color', null], ['max_members', 6], ['drinker_id', null]]) {
+      for (const [col, val] of [['tagline', null], ['color', null], ['max_members', 6], ['drinker_id', null], ['drinker2_id', null]]) {
         if (out[col] === undefined) {
           out[col] = val
           changed = true
@@ -277,7 +284,7 @@ function rowDefaults(table) {
   const now = new Date().toISOString()
   switch (table) {
     case 'teams':
-      return { id: uuid(), created_at: now, max_members: 6, drinker_id: null, tagline: null, color: null }
+      return { id: uuid(), created_at: now, max_members: 6, drinker_id: null, drinker2_id: null, tagline: null, color: null }
     case 'players':
       return { id: uuid(), created_at: now, team_id: null, is_admin: false }
     case 'scores':
@@ -426,9 +433,13 @@ function cascadeAfterDelete(table, removed) {
     const teams = rowsOf('teams')
     let teamsChanged = false
     const fixedTeams = teams.map((t) => {
-      if (t.drinker_id != null && gone.has(t.drinker_id)) {
+      if ((t.drinker_id != null && gone.has(t.drinker_id)) || (t.drinker2_id != null && gone.has(t.drinker2_id))) {
         teamsChanged = true
-        return { ...t, drinker_id: null }
+        return {
+          ...t,
+          drinker_id: gone.has(t.drinker_id) ? null : t.drinker_id,
+          drinker2_id: gone.has(t.drinker2_id) ? null : t.drinker2_id,
+        }
       }
       return t
     })

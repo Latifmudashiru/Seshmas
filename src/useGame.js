@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
+import { PRE_COUNT_MS, useNextGameClock } from './useNextGameClock'
 import {
   addGame,
   advanceToLive,
@@ -9,12 +10,14 @@ import {
   deleteGame,
   setNextGame,
   drawRound,
+  endWithWinner,
   fetchGameState,
   fetchGames,
   fetchRound,
   setTvView,
   setNextGameAt,
   moveGame,
+  reorderGames,
   measureClockOffset,
   startCountdown,
   updateGame,
@@ -30,7 +33,10 @@ const TICK_MS = 200
 // catalogue and the current round, plus a server-corrected clock so the countdown reads the
 // same on every phone. Admin clients also advance countdown -> live when the timer hits 0
 // (compare-and-set, so several admins doing it at once is fine).
-export function useGame({ isAdmin }) {
+// autoRun: this client also drives the automatic steps (start the scheduled game, countdown -> live).
+// Admin phones and the TV do; it's compare-and-set, so several clients doing it at once is safe.
+export function useGame({ isAdmin, autoRun = false }) {
+  const drives = isAdmin || autoRun
   const [state, setState] = useState(null)
   const [games, setGames] = useState([])
   const [round, setRound] = useState(null)
@@ -217,6 +223,7 @@ export function useGame({ isAdmin }) {
         return res
       },
       draw: (opts) => exec(() => drawRound(supabase, stateRef.current, opts)),
+      endWinner: (opts) => exec(() => endWithWinner(supabase, stateRef.current, opts)),
       lobby: () => exec(() => backToLobby(supabase, stateRef.current)),
       refresh: async () => {
         await Promise.all([loadState(), loadGames(), loadRound()])
@@ -225,6 +232,7 @@ export function useGame({ isAdmin }) {
       updateGame: (id, input) => afterEdit(updateGame(supabase, id, input)),
       deleteGame: (id) => afterEdit(deleteGame(supabase, id)),
       moveGame: (id, dir) => afterEdit(moveGame(supabase, id, dir, gamesRef.current)),
+      reorderGames: (ids) => afterEdit(reorderGames(supabase, ids, gamesRef.current)),
       setNext: (id) => afterEdit(setNextGame(supabase, id, gamesRef.current)),
       setTvView: async (view) => {
         const res = await setTvView(supabase, view)
@@ -244,11 +252,11 @@ export function useGame({ isAdmin }) {
   // Admin clients move countdown -> live once the timer has run out. Compare-and-set makes it
   // safe for several admins to do this at once; it keeps retrying until the state has moved on.
   useEffect(() => {
-    if (!isAdmin || !expired) return undefined
+    if (!drives || !expired) return undefined
     actions.advance()
     const id = setInterval(() => actions.advance(), 2500)
     return () => clearInterval(id)
-  }, [isAdmin, expired, actions])
+  }, [drives, expired, actions])
 
   // Every game is shown (no hide/show any more); the admin's list order is the running order.
   const activeGames = games
@@ -260,6 +268,20 @@ export function useGame({ isAdmin }) {
     const played = new Set(playedIds)
     return activeGames.find((g) => g.id !== currentId && !played.has(g.id)) || null
   }, [activeGames, playedIds, status, state])
+
+  // Scheduled next game: 5 seconds before its time the round starts by itself with a countdown
+  // that ends exactly on time (phones 5..1, then "Look at the TV"; TV countdown, reveal, drinkers).
+  const scheduledAt = state?.next_game_at || null
+  const autoLeft = useNextGameClock(scheduledAt, offsetMs, drives && status === 'idle' && !!nextGame)
+  const autoFired = useRef(null)
+  useEffect(() => {
+    if (!drives || status !== 'idle' || !nextGame || autoLeft == null) return
+    if (autoLeft > PRE_COUNT_MS || autoLeft < -10000) return
+    if (autoFired.current === scheduledAt) return
+    autoFired.current = scheduledAt
+    const secs = Math.max(3, Math.ceil(autoLeft / 1000))
+    startCountdown(supabase, stateRef.current, nextGame, secs).then(() => loadState())
+  }, [drives, status, nextGame, autoLeft, scheduledAt, loadState])
 
   return {
     loaded,

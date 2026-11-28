@@ -198,11 +198,12 @@ export default function JoinFlow({ onJoined }) {
   const [partyCodeInput, setPartyCodeInput] = useState(draft.partyCodeInput || '')
   const [name, setName] = useState(draft.name || '')
   const [instagram, setInstagram] = useState(draft.instagram || '')
+  const [noDrink, setNoDrink] = useState(!!draft.noDrink)
   const [selfie, setSelfie] = useState(draft.selfie || null)
 
   useEffect(() => {
-    saveJoinDraft({ step: currentStep, loginName, partyCodeInput, name, instagram, selfie })
-  }, [currentStep, loginName, partyCodeInput, name, instagram, selfie])
+    saveJoinDraft({ step: currentStep, loginName, partyCodeInput, name, instagram, noDrink, selfie })
+  }, [currentStep, loginName, partyCodeInput, name, instagram, noDrink, selfie])
   const [selfieError, setSelfieError] = useState('')
 
   const [error, setError] = useState('')
@@ -352,6 +353,7 @@ export default function JoinFlow({ onJoined }) {
         .insert({
           name: trimmedName,
           instagram: cleanInstagram,
+          no_drink: noDrink,
           avatar_url: selfie,
           photo: selfie,
         })
@@ -364,12 +366,12 @@ export default function JoinFlow({ onJoined }) {
         return
       }
 
-      onJoined(data.id, trimmedName)
+      onJoined(data.id, trimmedName, { isNew: true })
     } catch {
       setError('Failed to join. Please try again.')
       setIsSubmitting(false)
     }
-  }, [name, instagram, selfie, onJoined])
+  }, [name, instagram, noDrink, selfie, onJoined])
 
   return (
     <div className="join-screen-container">
@@ -781,6 +783,15 @@ export default function JoinFlow({ onJoined }) {
                   </div>
                 </div>
               </div>
+
+              {/* Small print: opt out of the random dedicated-drinker pick */}
+              <label className={`no-drink-fine ${noDrink ? 'is-on' : ''}`}>
+                <input type="checkbox" checked={noDrink} onChange={(e) => setNoDrink(e.target.checked)} />
+                <span className="no-drink-fine-box" aria-hidden="true">
+                  {noDrink && <IconCheck size={9} />}
+                </span>
+                <span>I don&apos;t drink</span>
+              </label>
 
               {/* Error Message */}
               {error && (

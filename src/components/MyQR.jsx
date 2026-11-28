@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
+import PhotoDrive from './PhotoDrive'
 import { IconLogout, IconEdit, IconInstagram, IconExternal } from './Icons'
 import { supabase } from '../supabase'
 import { normalizeHandle } from '../socials'
+import { loadMe } from '../session'
 
 export default function MyQR({ playerId, onLeave, teamsState }) {
   const { players } = usePlayers()
-  const me = players.find((p) => p.id === playerId)
+  // fall back to this device's saved copy until the live list arrives, so nothing flashes empty
+  const me = players.find((p) => p.id === playerId) || loadMe(playerId)
   const myTeam = teamsState?.myTeam
 
   const [isEditing, setIsEditing] = useState(false)
@@ -151,7 +154,7 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
           <div>
             <span className="vip-pass-label">ROLE</span>
             <span className="vip-pass-val text-gold">
-              {myTeam?.drinker_id === me?.id ? 'Drinker' : 'Member'}
+              {me?.id && (myTeam?.drinker_id === me.id || myTeam?.drinker2_id === me.id) ? 'Drinker' : 'Member'}
             </span>
           </div>
         </div>
@@ -251,6 +254,9 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
           </button>
         </form>
       )}
+
+      {/* Tonight's photos: shared Google Drive */}
+      <PhotoDrive />
 
       {/* Sign Out Action */}
       <p className="center footer-action" style={{ marginTop: 32 }}>

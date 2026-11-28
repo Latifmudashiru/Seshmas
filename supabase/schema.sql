@@ -379,3 +379,16 @@ end $$;
 -- Cleared automatically when a round's countdown begins.
 -- =====================================================================================
 alter table game_state add column if not exists next_game_at timestamptz;
+
+-- =====================================================================================
+-- PART 9: NON-DRINKERS
+-- Guests tick "I don't drink" at sign-up; they are never picked as a team's dedicated drinker.
+-- A new dedicated drinker per team is drawn at random every time a game starts.
+-- =====================================================================================
+alter table players add column if not exists no_drink boolean not null default false;
+
+-- =====================================================================================
+-- PART 10: TWO DEDICATED DRINKERS PER TEAM
+-- drinker_id is drinker 1, drinker2_id is drinker 2. Both re-drawn at random when a game starts.
+-- =====================================================================================
+alter table teams add column if not exists drinker2_id uuid references players(id) on delete set null;

@@ -80,8 +80,10 @@ export async function movePlayer(client, playerId, teamId) {
     const { error } = await client.from('players').update({ team_id: teamId || null }).eq('id', playerId)
     if (error) return { error: msg(error) }
     if (oldTeam && oldTeam !== (teamId || null)) {
-      const { error: dErr } = await client.from('teams').update({ drinker_id: null }).eq('id', oldTeam).eq('drinker_id', playerId)
-      if (dErr) return { error: msg(dErr) }
+      for (const col of ['drinker_id', 'drinker2_id']) {
+        const { error: dErr } = await client.from('teams').update({ [col]: null }).eq('id', oldTeam).eq(col, playerId)
+        if (dErr) return { error: msg(dErr) }
+      }
     }
     return { error: null }
   } catch (e) {

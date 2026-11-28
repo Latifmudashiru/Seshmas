@@ -154,9 +154,9 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                     >
                       <div className="peek-roster-header">
                         <span className="peek-roster-label">TEAM MEMBERS & ROSTER</span>
-                        {team.drinker && (
+                        {team.drinkers?.length > 0 && (
                           <span className="peek-drinker-badge">
-                            <IconShot size={12} /> Drinker: <strong>{team.drinker.name}</strong>
+                            <IconShot size={12} /> Drinkers: <strong>{team.drinkerNames}</strong>
                           </span>
                         )}
                       </div>

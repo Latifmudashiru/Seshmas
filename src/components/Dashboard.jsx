@@ -8,7 +8,6 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
   // Guests only see the next game; admins see the whole line-up.
   const activeGames = isAdmin ? allGames : game?.nextGame ? [game.nextGame] : []
   const running = game?.available && game.status !== 'idle'
-  const currentGame = running ? game.title || 'Game on' : 'Lobby'
 
   return (
     <section className="dashboard-view">
@@ -30,10 +29,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
 
         {/* Live Party Status Banner */}
         <div className="dash-party-live-status">
-          <div className="live-status-item">
-            <span className="live-status-lbl">GAME</span>
-            <strong className="live-status-val text-gold">{currentGame}</strong>
-          </div>
+          <HeroGameStatus game={game} running={running} />
           <div className="meta-divider-vertical" />
           <div className="live-status-item">
             <span className="live-status-lbl">YOUR ALLIANCE</span>
@@ -107,7 +103,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
             <div className="dash-team-drinker-row">
               <span className="drinker-icon-wrap"><IconShot size={14} /></span>
               <span className="drinker-text">
-                Dedicated Drinker: <strong>{myTeam.drinker?.name || 'Unassigned'}</strong>
+                Dedicated Drinkers: <strong>{myTeam.drinkerNames || 'Unassigned'}</strong>
               </span>
             </div>
 
@@ -247,6 +243,53 @@ function formatLeft(ms) {
   const sec = total % 60
   if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`
   return `${m}:${String(sec).padStart(2, '0')}`
+}
+
+// Ms until the admin-set next-game time (server clock), ticking every second. null = no time set.
+function useNextGameLeft(game, running) {
+  const at = game?.nextGameAt ? Date.parse(game.nextGameAt) : null
+  const offset = game?.serverOffsetMs || 0
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!at || running) return undefined
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [at, running])
+  return at ? at - (now + offset) : null
+}
+
+const REVEAL_BEFORE_MS = 2 * 60 * 1000
+
+// Hero "GAME" slot: a countdown to the next game, and the game's name only in the last 2 minutes.
+function HeroGameStatus({ game, running }) {
+  const left = useNextGameLeft(game, running)
+  const title = game?.nextGame?.title
+  let label
+  let value
+  if (running) {
+    label = 'NOW PLAYING'
+    value = game.title || 'Game on'
+  } else if (left != null && left > REVEAL_BEFORE_MS) {
+    label = 'NEXT GAME IN'
+    value = formatLeft(left)
+  } else if (left != null && left > 0) {
+    label = `STARTING IN ${formatLeft(left)}`
+    value = title || 'Next game'
+  } else if (left != null) {
+    label = 'STARTING NOW'
+    value = title || 'Next game'
+  } else {
+    label = 'NEXT GAME'
+    value = 'Coming soon'
+  }
+  return (
+    <div className="live-status-item">
+      <span className="live-status-lbl">{label}</span>
+      <strong className="live-status-val text-gold" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {value}
+      </strong>
+    </div>
+  )
 }
 
 function NextGameMetric({ game, running, onOpen }) {

@@ -11,7 +11,8 @@ import Leaderboard from './Leaderboard'
 import MyQR from './MyQR'
 import Profile from './Profile'
 import AdminPanel from './AdminPanel'
-import GameLock from './GameLock'
+import GameLock, { PreGameLock } from './GameLock'
+import { preGamePhase, useNextGameClock } from '../useNextGameClock'
 import Quiz from './Quiz'
 import QuizEditor from './QuizEditor'
 import QuizLiveBanner from './QuizLiveBanner'
@@ -108,6 +109,18 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   const openQuiz = () => push({ type: 'quiz' })
   const showQuizBanner = quiz.isLive && top?.type !== 'quiz'
   const openAdmin = () => push({ type: 'admin' })
+
+  // Last 5 seconds before the scheduled next game: guests count down, then "Look at the TV".
+  const preIdle = game.available && game.status === 'idle' && !isAdmin && !!game.nextGame
+  const preLeft = useNextGameClock(game.nextGameAt, game.serverOffsetMs, preIdle)
+  const prePhase = preIdle ? preGamePhase(preLeft) : null
+  if (prePhase) {
+    return (
+      <div className="shell">
+        <PreGameLock phase={prePhase} left={preLeft} title={game.nextGame?.title} />
+      </div>
+    )
+  }
 
   // Guests are locked to the game screen for the whole round (countdown, live, results).
   if (game.available && game.status !== 'idle' && !isAdmin) {

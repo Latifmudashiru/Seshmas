@@ -194,10 +194,10 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                   </div>
 
                   {/* Dedicated Drinker notice */}
-                  {team.drinker && (
+                  {team.drinkers?.length > 0 && (
                     <div className="team-drinker-strip">
                       <IconShot size={12} />
-                      <span>Dedicated Drinker: <strong>{team.drinker.name}</strong></span>
+                      <span>Dedicated Drinkers: <strong>{team.drinkerNames}</strong></span>
                     </div>
                   )}
 

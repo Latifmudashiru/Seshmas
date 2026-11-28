@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
 import { DEMO_MODE, PARTY_CODE } from '../supabase'
 import { MOCK_PARTY_CODE } from '../mockData'
@@ -13,6 +13,7 @@ import { useQuestionClock } from '../useQuestionClock'
 import Avatar from './Avatar'
 import Podium from './Podium'
 import { teamPodiumEntries } from '../podiumData'
+import { preGamePhase, useNextGameClock } from '../useNextGameClock'
 
 // Big-screen display for a laptop plugged into a TV, opened at /?tv.
 // It is a PASSIVE viewer: no login, no tab bar, read-only. It follows game_state and quiz_state
@@ -34,12 +35,15 @@ function useViewport() {
 
 // Which screen to show. A running game always wins; a quiz started straight from the Quiz tab
 // (game_state still idle) is shown too; otherwise the admin's tv_view decides.
-function pickScreen(game, quiz) {
+function pickScreen(game, quiz, prePhase) {
   const gs = game.available ? game.status : 'idle'
   if (gs === 'countdown') return 'countdown'
   if (gs === 'results') return 'results'
   if (gs === 'live') return game.kind === 'quiz' && quiz.available ? 'quiz' : 'live'
   if (quiz.available && (quiz.status === 'question' || quiz.status === 'reveal')) return 'quiz'
+  // the scheduled next game is seconds away (or due): count down, then show its name
+  if (prePhase === 'count') return 'precount'
+  if (prePhase === 'tv') return 'upnext'
   if (quiz.available && quiz.status === 'finished' && game.tvView === 'auto') return 'quiz'
   if (game.tvView === 'teams') return 'teams'
   if (game.tvView === 'quiz') return 'quizboard'
@@ -47,6 +51,247 @@ function pickScreen(game, quiz) {
 }
 
 // ---------- screens ----------
+
+// Dedicated drinkers screen: two per team, shown after the game reveal.
+// Until an admin presses "Choose", it waits on "Being chosen...".
+// ---------- dedicated drinkers: slot-machine reels ----------
+const ROLL_DELAY_MS = 3000 // screen shows the teams first, then the reels start
+const ROLL_MS = 3400 // how long a reel spins before it lands
+const REEL_LEN = 26 // faces on a reel strip (the last one is the real drinker)
+
+// A reel of random faces from the team's drinkers that spins down and lands on the real one.
+// A reshuffle (new `final`) spins just this reel again, straight away.
+function Reel({ pool, final, delay, instant = false, onLanded }) {
+  const finalId = final?.id || null
+  const [landed, setLanded] = useState(false)
+  const progress = useMotionValue(0)
+  // the first drinker waits for the screen; a reroll (new drinker) spins straight away
+  const firstId = useRef(finalId)
+
+  const strip = useMemo(() => {
+    const list = pool.length ? pool : final ? [final] : []
+    if (!final || list.length < 2 || instant) return final ? [final] : []
+    const out = []
+    let last = null
+    for (let i = 0; i < REEL_LEN - 1; i++) {
+      const options = list.filter((p) => p.id !== last)
+      const pick = options[Math.floor(Math.random() * options.length)] || list[0]
+      out.push(pick)
+      last = pick.id
+    }
+    out.push(final)
+    return out
+    // a new strip each time the reel (re)runs for a new drinker
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalId])
+
+  const n = strip.length
+  const y = useTransform(progress, (v) => `${-(v * (n - 1) * 100) / n}%`)
+
+  useEffect(() => {
+    if (!n) return undefined
+    setLanded(false)
+    progress.set(0)
+    if (n < 2) {
+      setLanded(true)
+      return undefined
+    }
+    const wait = finalId === firstId.current ? delay : 150
+    const ctrl = animate(progress, 1, {
+      duration: ROLL_MS / 1000,
+      delay: wait / 1000,
+      ease: [0.15, 0.55, 0.12, 1],
+    })
+    ctrl.then(() => {
+      setLanded(true)
+      onLanded?.()
+    })
+    return () => ctrl.stop()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalId])
+
+  if (!final) return null
+  return (
+    <div className={`dr-slot ${landed ? 'is-landed' : 'is-rolling'}`}>
+      <div className="dr-window">
+        <motion.div className="dr-strip" style={{ y, height: `${n * 100}%` }}>
+          {strip.map((p, i) => (
+            <div key={i} className="dr-face" style={{ height: `${100 / n}%` }}>
+              <Avatar player={p} size={96} />
+            </div>
+          ))}
+        </motion.div>
+        <span className="dr-window-shine" aria-hidden="true" />
+      </div>
+      {landed && (
+        <span className="dr-burst" aria-hidden="true">
+          {Array.from({ length: 10 }, (_, i) => (
+            <i key={i} style={{ '--a': `${i * 36}deg` }} />
+          ))}
+        </span>
+      )}
+      <strong className="dr-name">{landed ? final.name : '???'}</strong>
+    </div>
+  )
+}
+
+// Grid that fits any number of teams on one screen (1 row up to 3 teams, 2 rows up to 6, then 3).
+function drinkerGrid(count) {
+  if (count <= 3) return { cols: Math.max(1, count), rows: 1 }
+  if (count === 4) return { cols: 2, rows: 2 }
+  if (count <= 6) return { cols: 3, rows: 2 }
+  if (count <= 9) return { cols: 3, rows: 3 }
+  return { cols: 4, rows: Math.ceil(count / 4) }
+}
+
+// Dedicated drinkers: two per team, picked automatically when the game starts. The teams show,
+// then after a few seconds every reel spins at once and lands. Admins can reroll a slot.
+function DrinkersScreen({ game, teams, keepIds = null, onDone }) {
+  const rows = (teams || []).filter((t) => t.memberCount > 0)
+  const chosen = rows.some((t) => t.drinkers?.length)
+  const { cols, rows: gridRows } = drinkerGrid(rows.length)
+  const [allLanded, setAllLanded] = useState(false)
+  const rerolling = !!keepIds
+  const startDelay = rerolling ? 600 : ROLL_DELAY_MS
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
+  useEffect(() => {
+    if (!chosen) return undefined
+    const landAt = startDelay + ROLL_MS + 600
+    const t1 = setTimeout(() => setAllLanded(true), landAt)
+    // hold on "Drink up!" for a moment, then the TV moves on to the game
+    const t2 = setTimeout(() => onDoneRef.current?.(), landAt + DRINKERS_HOLD_MS)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [chosen, startDelay])
+
+  return (
+    <div className={`tv-center dr-screen dr-rows-${Math.min(gridRows, 3)}`}>
+      <motion.span
+        className="tv-kicker"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
+        {game.title || 'GAME ON'}
+      </motion.span>
+      <motion.h1
+        className="tv-title dr-title"
+        initial={{ opacity: 0, scale: 0.85, letterSpacing: '0.3em' }}
+        animate={{ opacity: 1, scale: 1, letterSpacing: '0em' }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      >
+        Dedicated Drinkers
+      </motion.h1>
+      <AnimatePresence mode="wait">
+        <motion.span
+          key={allLanded ? 'done' : 'rolling'}
+          className={`dr-status ${allLanded ? 'is-done' : ''}`}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+        >
+          {!chosen ? 'Being chosen…' : allLanded ? 'Drink up!' : 'Rolling…'}
+        </motion.span>
+      </AnimatePresence>
+
+      {chosen && (
+        <div className="dr-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          {rows.map((t, i) => {
+            const pool = t.members.filter((m) => !m.no_drink)
+            return (
+              <motion.div
+                key={t.id}
+                className="dr-team"
+                style={{ '--team': t.color || '#DDA83A' }}
+                initial={{ opacity: 0, y: 40, rotateX: -40 }}
+                animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                transition={{ delay: 0.08 * i, type: 'spring', stiffness: 200, damping: 18 }}
+              >
+                <span className="dr-team-name">{t.name}</span>
+                <div className="dr-slots">
+                  {[t.drinker_id, t.drinker2_id].map((id, slot) => {
+                    const final = t.members.find((m) => m.id === id) || null
+                    return final ? (
+                      <Reel
+                        key={slot}
+                        pool={pool}
+                        final={final}
+                        delay={startDelay + slot * 250}
+                        instant={!!keepIds?.has(final.id)}
+                      />
+                    ) : (
+                      <div key={slot} className="dr-slot is-empty">
+                        <div className="dr-window" />
+                        <strong className="dr-name">No drinker</strong>
+                      </div>
+                    )
+                  })}
+                </div>
+              </motion.div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Last 5 seconds before the scheduled next game.
+function PreCount({ left, title }) {
+  const secs = Math.max(1, Math.ceil(left / 1000))
+  return (
+    <div className="tv-center">
+      <span className="tv-kicker">NEXT GAME IN</span>
+      <div className="tv-count-wrap" role="timer" aria-label={`${secs} seconds`}>
+        <AnimatePresence mode="popLayout">
+          <motion.div
+            key={secs}
+            className="tv-count"
+            initial={{ scale: 1.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.6, opacity: 0 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {secs}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      {title && <p className="tv-desc">Get ready…</p>}
+    </div>
+  )
+}
+
+// Time's up: the game's name, big, until an admin starts the round.
+function UpNext({ game }) {
+  return (
+    <div className="tv-center">
+      <motion.span
+        className="tv-kicker"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
+        UP NEXT
+      </motion.span>
+      <motion.h1
+        className="tv-title tv-title-xl"
+        initial={{ scale: 1.5, opacity: 0, filter: 'blur(10px)' }}
+        animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }}
+        transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+      >
+        {game?.title || 'Next game'}
+      </motion.h1>
+      {game?.description && (
+        <motion.p className="tv-desc" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
+          {game.description}
+        </motion.p>
+      )}
+    </div>
+  )
+}
 
 function Countdown({ game }) {
   const secs = Math.max(0, game.secondsLeft)
@@ -73,14 +318,131 @@ function Countdown({ game }) {
   )
 }
 
-function LiveGame({ game }) {
+const REVEAL_MS = 4000
+
+// After the countdown: the game is revealed big for a few seconds, then the dedicated drinkers.
+const DRINKERS_HOLD_MS = 4000
+
+const drinkerIdsOf = (teams) =>
+  (teams || []).flatMap((t) => [t.drinker_id, t.drinker2_id]).filter(Boolean)
+
+function LiveGame({ game, teams }) {
+  const [phase, setPhase] = useState('reveal')
+  const [keepIds, setKeepIds] = useState(null)
+  useEffect(() => {
+    const t = setTimeout(() => setPhase('drinkers'), REVEAL_MS)
+    return () => clearTimeout(t)
+  }, [])
+
+  // drinkers the TV last showed; if an admin rerolls one while the game is on, show the roll again
+  const sig = drinkerIdsOf(teams).join(',')
+  const shownSig = useRef(null)
+  useEffect(() => {
+    if (phase !== 'playing') return
+    if (shownSig.current == null) {
+      shownSig.current = sig
+      return
+    }
+    if (sig !== shownSig.current) {
+      setKeepIds(new Set(shownSig.current.split(',').filter((id) => sig.split(',').includes(id))))
+      shownSig.current = sig
+      setPhase('drinkers')
+    }
+  }, [sig, phase])
+
+  function toPlaying() {
+    shownSig.current = drinkerIdsOf(teams).join(',')
+    setKeepIds(null)
+    setPhase('playing')
+  }
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={phase === 'drinkers' && keepIds ? `drinkers-${shownSig.current}` : phase}
+        className="tv-live-phase"
+        initial={{ opacity: 0, scale: 0.9, filter: 'blur(12px)' }}
+        animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+        exit={{ opacity: 0, scale: 1.12, filter: 'blur(14px)' }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      >
+        {phase === 'reveal' ? (
+          <GameReveal game={game} />
+        ) : phase === 'drinkers' ? (
+          <DrinkersScreen game={game} teams={teams} keepIds={keepIds} onDone={toPlaying} />
+        ) : (
+          <NowPlaying game={game} teams={teams} />
+        )}
+      </motion.div>
+    </AnimatePresence>
+  )
+}
+
+// The game being played, until an admin ends the round. Drinkers stay listed underneath.
+function NowPlaying({ game, teams }) {
+  const rows = (teams || []).filter((t) => t.memberCount > 0)
+  return (
+    <div className="tv-center np-screen">
+      <span className="tv-pill">
+        <i className="status-dot-pulse" aria-hidden="true" /> NOW PLAYING
+      </span>
+      <motion.h1
+        className="tv-title tv-title-xl np-title"
+        initial={{ y: 30, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+      >
+        {game.title || 'Game'}
+      </motion.h1>
+      {game.game?.description && <p className="tv-desc">{game.game.description}</p>}
+      {rows.some((t) => t.drinkers?.length) && (
+        <motion.div
+          className="np-drinkers"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+        >
+          <span className="np-drinkers-kicker">DEDICATED DRINKERS</span>
+          <div className="np-drinkers-row">
+            {rows.map((t) => (
+              <div key={t.id} className="np-team" style={{ '--team': t.color || '#DDA83A' }}>
+                <span className="np-team-name">{t.name}</span>
+                <div className="np-team-people">
+                  {(t.drinkers || []).map((d) => (
+                    <span key={d.id} className="np-person">
+                      <Avatar player={d} size={40} />
+                      <span>{d.name}</span>
+                    </span>
+                  ))}
+                  {!t.drinkers?.length && <span className="np-none">No drinker</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      )}
+    </div>
+  )
+}
+
+function GameReveal({ game }) {
   return (
     <div className="tv-center">
       <span className="tv-pill">
         <i className="status-dot-pulse" aria-hidden="true" /> GAME ON
       </span>
-      <h1 className="tv-title tv-title-xl">Game on: {game.title || 'Game'}</h1>
-      {game.game?.description && <p className="tv-desc">{game.game.description}</p>}
+      <motion.h1
+        className="tv-title tv-title-xl"
+        initial={{ scale: 1.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+      >
+        Game on: {game.title || 'Game'}
+      </motion.h1>
+      {game.game?.description && (
+        <motion.p className="tv-desc" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+          {game.game.description}
+        </motion.p>
+      )}
     </div>
   )
 }
@@ -93,6 +455,61 @@ function Results({ game, players, teams, size }) {
   const picked = ids.map((id) => players.find((p) => p.id === id)).filter(Boolean)
   const drawKey = ids.join(',')
   const avatar = Math.round(Math.min(size.h * 0.24, (size.w * 0.8) / Math.max(picked.length, 4)))
+
+  if (round?.ended_at && !loser) {
+    const drinkTeams = teams.filter((t) => picked.some((p) => p.team_id === t.id))
+    return (
+      <div className="tv-center tv-results res-screen">
+        <span className="tv-kicker">GAME OVER · {title}</span>
+        {winner ? (
+          <motion.div
+            className="res-winner"
+            style={{ '--team': winner.color || '#DDA83A' }}
+            initial={{ scale: 0.4, opacity: 0, rotate: -6 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 14 }}
+          >
+            <span className="res-winner-label">WINNERS</span>
+            <h1 className="res-winner-name">{winner.name}</h1>
+          </motion.div>
+        ) : (
+          <h1 className="tv-title">No winner</h1>
+        )}
+        <motion.p
+          className="res-drink-label"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8 }}
+        >
+          {winner ? 'EVERYONE ELSE DRINKS' : 'EVERYONE DRINKS'}
+        </motion.p>
+        <div className="res-teams" key={drawKey}>
+          {drinkTeams.map((t, i) => (
+            <motion.div
+              key={t.id}
+              className="res-team"
+              style={{ '--team': t.color || '#DDA83A' }}
+              initial={{ opacity: 0, y: 40, scale: 0.8 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 1.1 + i * 0.25, type: 'spring', stiffness: 200, damping: 15 }}
+            >
+              <span className="res-team-name">{t.name}</span>
+              <div className="res-team-people">
+                {picked
+                  .filter((p) => p.team_id === t.id)
+                  .map((p) => (
+                    <span key={p.id} className="res-person">
+                      <Avatar player={p} size={56} />
+                      <strong>{p.name}</strong>
+                    </span>
+                  ))}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   if (!round || !loser) {
     return (
@@ -443,7 +860,7 @@ function QuizBoard({ rows }) {
 export default function TvDisplay() {
   const { players, live } = usePlayers()
   const teamsState = useTeams(null)
-  const game = useGame({ isAdmin: false })
+  const game = useGame({ isAdmin: false, autoRun: true })
   const quiz = useQuiz({ playerId: null, players, teams: teamsState.teams, isAdmin: false, watchAnswers: true })
   const scoreRows = useScores()
   const size = useViewport()
@@ -477,12 +894,17 @@ export default function TvDisplay() {
     else document.documentElement.requestFullscreen?.().catch(() => {})
   }
 
-  const screen = pickScreen(game, quiz)
+  const preIdle = game.available && game.status === 'idle' && !!game.nextGame
+  const preLeft = useNextGameClock(game.nextGameAt, game.serverOffsetMs, preIdle)
+  const prePhase = preIdle ? preGamePhase(preLeft) : null
+  const screen = pickScreen(game, quiz, prePhase)
   const teams = teamsState.teams
 
   let body
-  if (screen === 'countdown') body = <Countdown game={game} />
-  else if (screen === 'live') body = <LiveGame game={game} />
+  if (screen === 'precount') body = <PreCount left={preLeft} title={game.nextGame?.title} />
+  else if (screen === 'upnext') body = <UpNext game={game.nextGame} />
+  else if (screen === 'countdown') body = <Countdown game={game} />
+  else if (screen === 'live') body = <LiveGame game={game} teams={teams} />
   else if (screen === 'results') body = <Results game={game} players={players} teams={teams} size={size} />
   else if (screen === 'quiz') body = <QuizScreen quiz={quiz} />
   else if (screen === 'teams') body = <TeamStandings teams={teams} />
@@ -508,10 +930,10 @@ export default function TvDisplay() {
           <motion.div
             key={key}
             className="tv-screen"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            initial={{ opacity: 0, scale: 0.94, filter: 'blur(10px)' }}
+            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, scale: 1.06, filter: 'blur(10px)' }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           >
             {body}
           </motion.div>

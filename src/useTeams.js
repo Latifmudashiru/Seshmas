@@ -3,11 +3,14 @@ import { supabase } from './supabase'
 import { useLive } from './useLive'
 import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned, orderTeams } from './teamShuffle'
 
+// Shared last-fetched data so screens that mount later render straight away (see usePlayers).
+let cache = null
+
 export function useTeams(playerId) {
-  const [teams, setTeams] = useState([])
-  const [players, setPlayers] = useState([])
-  const [teamScores, setTeamScores] = useState([])
-  const [loaded, setLoaded] = useState(false)
+  const [teams, setTeams] = useState(() => cache?.teams || [])
+  const [players, setPlayers] = useState(() => cache?.players || [])
+  const [teamScores, setTeamScores] = useState(() => cache?.teamScores || [])
+  const [loaded, setLoaded] = useState(() => cache !== null)
 
   const refetch = useCallback(async () => {
     const [tRes, pRes, tsRes] = await Promise.all([
@@ -16,11 +19,13 @@ export function useTeams(playerId) {
       supabase.from('team_scores').select('team_id, points'),
     ])
 
+    if ((tRes.error || pRes.error) && cache) return // keep the last good data on a failed refresh
     const teamData = tRes.data || []
+    cache = { teams: teamData, players: pRes.data || [], teamScores: tsRes.data || [] }
 
     setTeams(teamData)
-    setPlayers(pRes.data || [])
-    setTeamScores(tsRes.data || []) // empty if PART 5 has not been run
+    setPlayers(cache.players)
+    setTeamScores(cache.teamScores) // empty if PART 5 has not been run
     setLoaded(true)
   }, [])
 
@@ -45,13 +50,17 @@ export function useTeams(playerId) {
         .filter((p) => p.team_id === team.id)
         .map((p) => ({
           ...p,
-          isDrinker: team.drinker_id === p.id,
+          isDrinker: team.drinker_id === p.id || team.drinker2_id === p.id,
         }))
         .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 
       const totalPoints = teamTotals[team.id] || 0
       const isMyTeam = team.id === myTeamId
-      const drinker = members.find((m) => m.id === team.drinker_id) || null
+      const drinkers = [team.drinker_id, team.drinker2_id]
+        .map((id) => members.find((m) => m.id === id))
+        .filter(Boolean)
+      const drinker = drinkers[0] || null
+      const drinkerNames = drinkers.map((d) => d.name).join(' & ')
 
       return {
         ...team,
@@ -60,6 +69,8 @@ export function useTeams(playerId) {
         isMyTeam,
         totalPoints,
         drinker,
+        drinkers,
+        drinkerNames,
       }
     })
     // Stable team order (never by points) so the order can't leak the standings to guests.
@@ -81,10 +92,10 @@ export function useTeams(playerId) {
 
   // Designate dedicated drinker
   const setDedicatedDrinker = useCallback(
-    async (teamId, targetPlayerId) => {
+    async (teamId, targetPlayerId, slot = 1) => {
       const { error } = await supabase
         .from('teams')
-        .update({ drinker_id: targetPlayerId })
+        .update({ [slot === 2 ? 'drinker2_id' : 'drinker_id']: targetPlayerId })
         .eq('id', teamId)
       return { error }
     },

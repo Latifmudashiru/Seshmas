@@ -1,6 +1,9 @@
-import { useState } from 'react'
-import { COUNTDOWN_MAX_S, COUNTDOWN_MIN_S, STATUS_LABEL, clampCountdown } from '../../gameLogic'
+import { useEffect, useRef, useState } from 'react'
+import { Reorder, useDragControls } from 'framer-motion'
+import { COUNTDOWN_MAX_S, COUNTDOWN_MIN_S, clampCountdown } from '../../gameLogic'
 import Avatar from '../Avatar'
+import DrinkerPanel from './DrinkerPanel'
+import { preGamePhase, useNextGameClock } from '../../useNextGameClock'
 import { quizStatusLine } from '../../quizLogic'
 
 const KIND_LABEL = { party: 'Party game', quiz: 'Sesh Quiz' }
@@ -76,6 +79,81 @@ const blankGame = () => ({ title: '', description: '', kind: 'party', active: tr
 
 // ---------- the games catalogue editor ----------
 
+// Six-dot grip: press and drag it to move a game in the running order.
+function GripIcon() {
+  return (
+    <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true">
+      {[4, 10, 16].map((y) => (
+        <g key={y}>
+          <circle cx="4" cy={y} r="1.8" fill="currentColor" />
+          <circle cx="10" cy={y} r="1.8" fill="currentColor" />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+function GameRow({ g, i, editing, played, upNext, running, onEdit, onDelete, onDragEnd, children }) {
+  const controls = useDragControls()
+  return (
+    <Reorder.Item
+      value={g.id}
+      className="admin-game-item admin-game-draggable"
+      dragListener={false}
+      dragControls={controls}
+      onDragEnd={onDragEnd}
+      whileDrag={{ scale: 1.02, boxShadow: '0 12px 30px rgba(0,0,0,0.55)', backgroundColor: '#22080e', zIndex: 5 }}
+      layout="position"
+    >
+      {editing ? (
+        children
+      ) : (
+        <div className="admin-game-row">
+          <button
+            type="button"
+            className="admin-drag-handle"
+            onPointerDown={(e) => {
+              e.preventDefault()
+              controls.start(e)
+            }}
+            aria-label={`Drag to reorder ${g.title}`}
+            title="Drag to reorder"
+          >
+            <GripIcon />
+          </button>
+          <div className="admin-game-body">
+            <div className="admin-game-main">
+              <strong>
+                <span className="admin-game-num">{String(i + 1).padStart(2, '0')}</span> {g.title}
+              </strong>
+              <span className="admin-sub">
+                {KIND_LABEL[g.kind] || g.kind}
+                {played && ' · played'}
+                {upNext && ' · up next'}
+              </span>
+              {g.description && <span className="admin-game-desc">{g.description}</span>}
+            </div>
+            <div className="admin-game-tools">
+              <button type="button" className="admin-mini-btn" onClick={onEdit}>
+                Edit
+              </button>
+              <button
+                type="button"
+                className="admin-mini-btn is-danger"
+                onClick={onDelete}
+                disabled={running}
+                title={running ? 'This game is running right now' : undefined}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Reorder.Item>
+  )
+}
+
 function GamesEditor({ game, notify }) {
   const { games, state, actions, nextGame, playedIds = [] } = game
   const [editingId, setEditingId] = useState(null)
@@ -100,13 +178,25 @@ function GamesEditor({ game, notify }) {
     return res
   }
 
-  const [moving, setMoving] = useState(false)
-  async function move(g, dir) {
-    if (moving) return
-    setMoving(true)
-    const res = await actions.moveGame(g.id, dir)
-    setMoving(false)
-    if (res?.error) notify(res.error, true)
+  // local order while dragging; follows the server list whenever it changes
+  const [order, setOrder] = useState(() => games.map((g) => g.id))
+  const orderRef = useRef(order)
+  orderRef.current = order
+  const serverKey = games.map((g) => g.id).join(',')
+  useEffect(() => {
+    setOrder(serverKey ? serverKey.split(',') : [])
+  }, [serverKey])
+  const byId = Object.fromEntries(games.map((g) => [g.id, g]))
+  const ordered = order.map((id) => byId[id]).filter(Boolean)
+
+  async function saveOrder() {
+    const ids = orderRef.current
+    if (ids.join(',') === serverKey) return
+    const res = await actions.reorderGames(ids)
+    if (res?.error) {
+      notify(res.error, true)
+      setOrder(serverKey.split(','))
+    }
   }
 
   async function remove(g) {
@@ -122,69 +212,32 @@ function GamesEditor({ game, notify }) {
         <h2 className="dash-section-title">Game list</h2>
         <span className="section-caption-tag">{games.length} games</span>
       </div>
-      <p className="host-note">This is the running order. Guests only see the next game that hasn&apos;t been played yet.</p>
+      <p className="host-note">This is the running order. Drag the handle to reorder. Guests only see the next game that hasn&apos;t been played yet.</p>
 
       {games.length === 0 && <p className="host-note">No games yet. Add the first one below.</p>}
-      <ul className="admin-game-list">
-        {games.map((g, i) => (
-          <li key={g.id} className="admin-game-item">
-            {editingId === g.id ? (
-              <GameForm
-                initial={{ title: g.title, description: g.description || '', kind: g.kind, active: true }}
-                onSave={(draft) => save(g.id, draft)}
-                onCancel={() => setEditingId(null)}
-                submitLabel="Save game"
-              />
-            ) : (
-              <>
-                <div className="admin-game-main">
-                  <strong>
-                    <span className="admin-game-num">{String(i + 1).padStart(2, '0')}</span> {g.title}
-                  </strong>
-                  <span className="admin-sub">
-                    {KIND_LABEL[g.kind] || g.kind}
-                    {playedIds.includes(g.id) && ' · played'}
-                    {nextGame?.id === g.id && ' · up next'}
-                  </span>
-                  {g.description && <span className="admin-game-desc">{g.description}</span>}
-                </div>
-                <div className="admin-game-tools">
-                  <button
-                    type="button"
-                    className="admin-mini-btn"
-                    onClick={() => move(g, -1)}
-                    disabled={moving || i === 0}
-                    aria-label={`Move ${g.title} up`}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-mini-btn"
-                    onClick={() => move(g, 1)}
-                    disabled={moving || i === games.length - 1}
-                    aria-label={`Move ${g.title} down`}
-                  >
-                    ↓
-                  </button>
-                  <button type="button" className="admin-mini-btn" onClick={() => setEditingId(g.id)}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-mini-btn is-danger"
-                    onClick={() => remove(g)}
-                    disabled={runningId === g.id}
-                    title={runningId === g.id ? 'This game is running right now' : undefined}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </>
-            )}
-          </li>
+      <Reorder.Group axis="y" values={order} onReorder={setOrder} className="admin-game-list">
+        {ordered.map((g, i) => (
+          <GameRow
+            key={g.id}
+            g={g}
+            i={i}
+            editing={editingId === g.id}
+            played={playedIds.includes(g.id)}
+            upNext={nextGame?.id === g.id}
+            running={runningId === g.id}
+            onEdit={() => setEditingId(g.id)}
+            onDelete={() => remove(g)}
+            onDragEnd={saveOrder}
+          >
+            <GameForm
+              initial={{ title: g.title, description: g.description || '', kind: g.kind, active: true }}
+              onSave={(draft) => save(g.id, draft)}
+              onCancel={() => setEditingId(null)}
+              submitLabel="Save game"
+            />
+          </GameRow>
         ))}
-      </ul>
+      </Reorder.Group>
 
       {adding ? (
         <GameForm initial={blankGame()} onSave={create} onCancel={() => setAdding(false)} submitLabel="Add game" />
@@ -397,23 +450,19 @@ function StartRound({ game, notify }) {
 function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
   const { actions, busy, title, kind } = game
   const teams = teamsState?.teams || []
-  const [winnerId, setWinnerId] = useState('')
-  const [loserId, setLoserId] = useState('')
+  const [winnerId, setWinnerId] = useState(null) // null = not picked yet, '' = no winner
   const [points, setPoints] = useState('')
-  const [count, setCount] = useState('1')
 
-  const loser = teams.find((t) => t.id === loserId) || null
-  const maxN = loser?.memberCount || 0
-  const n = Math.min(Math.max(1, Math.floor(Number(count)) || 1), Math.max(1, maxN))
+  const drinkingTeams = winnerId === null ? [] : teams.filter((t) => t.id !== winnerId && t.memberCount > 0)
+  const drinkers = drinkingTeams.flatMap((t) => t.drinkers || [])
+  const winner = teams.find((t) => t.id === winnerId) || null
 
-  async function draw() {
-    if (!loser) return
-    const res = await actions.draw({
-      loserTeamId: loser.id,
+  async function end() {
+    if (winnerId === null) return
+    const res = await actions.endWinner({
       winnerTeamId: winnerId || null,
       winnerPoints: winnerId ? Number(points) || 0 : 0,
-      pickCount: n,
-      memberIds: loser.members.map((m) => m.id),
+      drinkerIds: drinkers.map((d) => d.id),
     })
     if (res?.error) notify(res.error, true)
     else if (res && !res.applied && !res.skipped) notify('Someone else just changed the round.', true)
@@ -433,83 +482,94 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
         </div>
       )}
 
-      <div className="host-card luxury-card">
+      <div className="host-card luxury-card end-round-card">
         <div className="section-title-row">
-          <h2 className="dash-section-title">End round</h2>
+          <h2 className="dash-section-title">End the game</h2>
           <span className="section-caption-tag">{title}</span>
         </div>
 
-        {teams.length === 0 && <p className="host-note">There are no teams yet. Create some in the Teams section to draw from.</p>}
+        {teams.length === 0 && <p className="host-note">There are no teams yet. Create some in the Teams section.</p>}
 
-        <label className="admin-field">
-          <span>Winning team (optional)</span>
-          <select className="admin-select" value={winnerId} onChange={(e) => setWinnerId(e.target.value)}>
-            <option value="">No winner</option>
-            {teams
-              .filter((t) => t.id !== loserId)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
+        <div className="er-step">
+          <span className="er-label">Who won? Every other team&apos;s dedicated drinkers drink</span>
+          <div className="er-teams">
+            {teams.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`er-team ${winnerId === t.id ? 'is-picked is-win' : winnerId !== null ? 'is-dim' : ''}`}
+                style={{ '--team': t.color || '#DDA83A' }}
+                onClick={() => setWinnerId(t.id)}
+              >
+                {t.name}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`er-team is-none ${winnerId === '' ? 'is-picked' : ''}`}
+              onClick={() => setWinnerId('')}
+            >
+              No winner · all drink
+            </button>
+          </div>
+        </div>
+
+        {winner && (
+          <div className="er-step">
+            <span className="er-label">Points for {winner.name}</span>
+            <div className="er-chips">
+              {[1, 3, 5, 10].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`er-chip ${Number(points) === v ? 'is-picked' : ''}`}
+                  onClick={() => setPoints(String(v))}
+                >
+                  +{v}
+                </button>
               ))}
-          </select>
-        </label>
-
-        {winnerId && (
-          <label className="admin-field">
-            <span>Points for the winner (optional)</span>
-            <input
-              className="admin-input"
-              type="number"
-              inputMode="numeric"
-              step="1"
-              value={points}
-              onChange={(e) => setPoints(e.target.value)}
-              placeholder="0"
-            />
-          </label>
+              <input
+                className="admin-input er-points-input"
+                type="number"
+                inputMode="numeric"
+                step="1"
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+                placeholder="0"
+                aria-label="Points for the winner"
+              />
+            </div>
+          </div>
         )}
 
-        <label className="admin-field">
-          <span>Losing team</span>
-          <select
-            className="admin-select"
-            value={loserId}
-            onChange={(e) => {
-              setLoserId(e.target.value)
-              if (e.target.value === winnerId) setWinnerId('')
-            }}
-          >
-            <option value="">Choose...</option>
-            {teams
-              .filter((t) => t.id !== winnerId)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.memberCount})
-                </option>
-              ))}
-          </select>
-        </label>
+        {winnerId !== null && (
+          <div className="er-step">
+            <span className="er-label">Drinking ({drinkers.length})</span>
+            {drinkers.length === 0 ? (
+              <p className="host-note">No dedicated drinkers on the other teams.</p>
+            ) : (
+              <ul className="er-drinkers">
+                {drinkingTeams.map((t) =>
+                  (t.drinkers || []).map((d) => (
+                    <li key={d.id} style={{ '--team': t.color || '#DDA83A' }}>
+                      <Avatar player={d} size={26} />
+                      <span>{d.name}</span>
+                    </li>
+                  )),
+                )}
+              </ul>
+            )}
+          </div>
+        )}
 
-        <label className="admin-field">
-          <span>Players to draw{loser ? ` (1-${maxN})` : ''}</span>
-          <input
-            className="admin-input"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={Math.max(1, maxN)}
-            value={count}
-            onChange={(e) => setCount(e.target.value)}
-            onBlur={() => setCount(String(n))}
-            disabled={!loser}
-          />
-        </label>
-
-        {loser && maxN === 0 && <p className="host-note">{loser.name} has no players yet.</p>}
-
-        <button type="button" className="btn-luxury-gold" onClick={draw} disabled={busy || !loser || maxN === 0}>
-          {busy ? 'Drawing...' : `Draw ${loser ? n : ''} from the losing team`}
+        <button type="button" className="btn-luxury-gold er-go" onClick={end} disabled={busy || winnerId === null}>
+          {busy
+            ? 'Ending...'
+            : winnerId === null
+              ? 'Tap the winning team'
+              : winner
+                ? `End game · ${winner.name} wins`
+                : 'End game · everyone drinks'}
         </button>
         <button type="button" className="link danger" onClick={onLobby} disabled={busy}>
           Cancel round and go back to the lobby
@@ -559,6 +619,8 @@ function Results({ game, teamsState, players, notify, onLobby }) {
         <p className="host-intro">
           Losing team: <strong style={{ color: loser.color }}>{loser.name}</strong>
         </p>
+      ) : round?.ended_at ? (
+        <p className="host-intro">{winner ? 'Every other team’s dedicated drinkers drink:' : 'No winner, everyone’s dedicated drinkers drink:'}</p>
       ) : (
         <p className="host-note">Waiting for the round to load...</p>
       )}
@@ -603,6 +665,144 @@ function Results({ game, teamsState, players, notify, onLobby }) {
 
 // ---------- the section ----------
 
+const TV_VIEWS = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'lobby', label: 'Lobby' },
+  { id: 'teams', label: 'Teams' },
+  { id: 'quiz', label: 'Quiz board' },
+]
+
+const clock = (iso) => {
+  const ms = Date.parse(iso)
+  return Number.isFinite(ms) ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+}
+
+const mmss = (ms) => {
+  const t = Math.max(0, Math.ceil(ms / 1000))
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const sec = t % 60
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(sec).padStart(2, '0')}`
+}
+
+// What the TV is showing right now, what it shows next, and the TV controls.
+function TvStatus({ game, quiz, teams, notify, onCancel }) {
+  const { status, title, secondsLeft, busy, lastError, kind, nextGame, nextGameAt, serverOffsetMs, tvView, actions } = game
+  const left = useNextGameClock(nextGameAt, serverOffsetMs, status === 'idle')
+  const phase = status === 'idle' && nextGame ? preGamePhase(left) : null
+  const drinkersChosen = teams.some((t) => t.drinker_id || t.drinker2_id)
+  const quizOn = quiz?.available && (quiz.status === 'question' || quiz.status === 'reveal')
+  const [saving, setSaving] = useState(false)
+  // tick while a game is live so the "what's on the TV" line follows the TV's own timing
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (status !== 'live') return undefined
+    const id = setInterval(() => setTick((n) => n + 1), 1000)
+    return () => clearInterval(id)
+  }, [status])
+
+  let now
+  let next
+  let live = status !== 'idle' || !!phase
+  if (status === 'countdown') {
+    now = `Countdown · ${Math.max(0, secondsLeft)}`
+    next = `${title} reveal, then the dedicated drinkers`
+  } else if (status === 'live' && kind === 'quiz') {
+    now = 'Sesh Quiz'
+    next = 'Results, when you end the round'
+  } else if (status === 'live') {
+    const liveAt = Date.parse(game.state?.started_at || '') + (Number(game.state?.countdown_s) || 0) * 1000
+    const since = Number.isFinite(liveAt) ? Date.now() + (serverOffsetMs || 0) - liveAt : Infinity
+    if (since < 4000) {
+      now = `Game on · ${title}`
+      next = 'Dedicated drinkers roll'
+    } else if (since < 16000 && drinkersChosen) {
+      now = 'Dedicated drinkers · rolling'
+      next = `Now playing · ${title}`
+    } else {
+      now = `Now playing · ${title}`
+      next = 'Results, when you end the game below'
+    }
+  } else if (status === 'results') {
+    now = `Results · ${title}`
+    next = 'Lobby, when you go back to the lobby'
+  } else if (quizOn) {
+    now = 'Sesh Quiz'
+    next = 'Follows the quiz'
+  } else if (phase === 'count') {
+    now = `Next game in ${Math.max(1, Math.ceil(left / 1000))}`
+    next = `${nextGame.title} countdown`
+  } else if (phase === 'tv') {
+    now = `Up next · ${nextGame.title}`
+    next = 'Start the round below'
+  } else {
+    now = tvView === 'teams' ? 'Team standings' : tvView === 'quiz' ? 'Quiz leaderboard' : 'Lobby'
+    if (nextGame && left != null && left > 0) next = `${nextGame.title} starts by itself at ${clock(nextGameAt)} (in ${mmss(left)})`
+    else if (nextGame) next = `${nextGame.title} · set a time or start it below`
+    else next = 'No games left in the line-up'
+  }
+
+  async function pickView(view) {
+    if (view === tvView || saving) return
+    setSaving(true)
+    const res = await actions.setTvView(view)
+    setSaving(false)
+    if (res?.error) notify(res.error, true)
+  }
+
+  function openTv() {
+    window.open(window.location.origin + window.location.pathname + '?tv', '_blank', 'noopener')
+  }
+
+  return (
+    <div className="host-card luxury-card tv-status-card">
+      <div className="tv-status-head">
+        <span className="brand-presents-text">ON THE TV</span>
+        <button type="button" className="tv-status-open" onClick={openTv}>
+          Open TV ↗
+        </button>
+      </div>
+
+      <div className="tv-status-screen">
+        <span className={`tv-status-dot ${live ? 'is-live' : ''}`} aria-hidden="true" />
+        <strong className="tv-status-now">{now}</strong>
+      </div>
+      <p className="tv-status-next">
+        <span>NEXT</span> {next}
+      </p>
+
+      {status === 'idle' && (
+        <div className="tv-status-views" role="radiogroup" aria-label="What the TV shows between games">
+          {TV_VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="radio"
+              aria-checked={tvView === v.id}
+              className={`tv-status-view ${tvView === v.id ? 'is-picked' : ''}`}
+              onClick={() => pickView(v.id)}
+              disabled={saving}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {status === 'countdown' && (
+        <button type="button" className="link danger tv-status-cancel" onClick={onCancel} disabled={busy}>
+          Cancel countdown
+        </button>
+      )}
+      {lastError && (
+        <p className="host-note" role="alert">
+          {lastError}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export default function AdminGames({ game, quiz, teamsState, players, notify, onOpenQuiz }) {
   const { status, title, secondsLeft, actions, busy, available, loaded, lastError, kind } = game
 
@@ -626,32 +826,9 @@ export default function AdminGames({ game, quiz, teamsState, players, notify, on
 
   return (
     <>
-      <div className="host-card luxury-card admin-status-card">
-        <span className="brand-presents-text">ROUND STATUS</span>
-        <div className="admin-status-row">
-          <span className={`admin-status-pill is-${status}`}>{STATUS_LABEL[status] || status}</span>
-          {status !== 'idle' && <strong className="admin-status-title">{title}</strong>}
-        </div>
-        {status === 'idle' && <p className="host-note">No round running. Guests can use the whole app.</p>}
-        {status === 'countdown' && (
-          <>
-            <div className="admin-count" role="timer" aria-live="off">
-              {Math.max(0, secondsLeft)}
-            </div>
-            <p className="host-note">Guest phones are locked and counting down. It goes live at 0.</p>
-            <button type="button" className="link danger" onClick={toLobby} disabled={busy}>
-              Cancel
-            </button>
-          </>
-        )}
-        {lastError && (
-          <p className="host-note" role="alert">
-            {lastError}
-          </p>
-        )}
-      </div>
+      <TvStatus game={game} quiz={quiz} teams={teamsState?.teams || []} notify={notify} onCancel={toLobby} />
 
-      <NextUp game={game} notify={notify} />
+      {status === 'idle' && <NextUp game={game} notify={notify} />}
       {status === 'idle' && <StartRound game={game} notify={notify} />}
       {status === 'live' && (
         <EndRound
@@ -663,6 +840,13 @@ export default function AdminGames({ game, quiz, teamsState, players, notify, on
           onLobby={() => {
             if (window.confirm('Cancel this round without drawing anyone?')) toLobby()
           }}
+        />
+      )}
+      {(status === 'countdown' || status === 'live') && (
+        <DrinkerPanel
+          teams={teamsState?.teams || []}
+          notify={notify}
+          note="Picked automatically. Tap a name to reroll it, e.g. if they don't drink."
         />
       )}
       {status === 'results' && (
