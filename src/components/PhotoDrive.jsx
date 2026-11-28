@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
-// Shared Google Drive folder for tonight's photos. Set VITE_PHOTOS_URL to the folder's share link
-// (Share -> "Anyone with the link" -> Editor, so guests can add photos as well as see them).
-export const PHOTOS_URL = import.meta.env.VITE_PHOTOS_URL || ''
+// Shared Google Drive folder for tonight's photos (Share -> "Anyone with the link" -> Editor, so
+// guests can add photos as well as see them). VITE_PHOTOS_URL can override it per deployment.
+const SESHMAS_DRIVE = 'https://drive.google.com/drive/folders/1ZKuX_YqoHrSbhR93ONJNppTowynJSkaX'
+export const PHOTOS_URL = import.meta.env.VITE_PHOTOS_URL || SESHMAS_DRIVE
 
 function CameraIcon() {
   return (
