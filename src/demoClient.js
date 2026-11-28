@@ -32,7 +32,7 @@ const DEMO_ADMIN_NAME = 'latif'
 const SEED_GAMES = [
   { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz' },
   { title: 'Beer Pong & Cup Flip', description: 'Team duel at the table', kind: 'party' },
-  { title: 'Blind Holiday Drink Tasting', description: 'Guess the holiday mixes without looking', kind: 'party' },
+  { title: 'Blind Christmas Drink Tasting', description: 'Guess the Christmas mixes without looking', kind: 'party' },
   { title: 'Dance-Off & Musical Chairs', description: 'Judged live by PGLA', kind: 'party' },
   { title: 'The SeshMas Grand Finale', description: 'Double points, double forfeits', kind: 'party' },
 ]

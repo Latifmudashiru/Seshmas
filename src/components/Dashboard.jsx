@@ -194,6 +194,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               <strong>Teams & Rosters</strong>
               <span>{teamsState?.teams?.length ? `${teamsState.teams.length} ${teamsState.teams.length === 1 ? 'team' : 'teams'}` : 'Teams are set by the admin'}</span>
             </div>
+            <span className="quick-nav-chevron" aria-hidden="true">›</span>
           </div>
 
           <div
@@ -209,6 +210,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               <strong>Party Guests</strong>
               <span>Discover & see Instagrams</span>
             </div>
+            <span className="quick-nav-chevron" aria-hidden="true">›</span>
           </div>
 
           <div
@@ -224,6 +226,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               <strong>My QR Pass</strong>
               <span>Instant Instagram sharing</span>
             </div>
+            <span className="quick-nav-chevron" aria-hidden="true">›</span>
           </div>
         </div>
       </div>

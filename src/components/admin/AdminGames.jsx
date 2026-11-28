@@ -77,7 +77,7 @@ const blankGame = () => ({ title: '', description: '', kind: 'party', active: tr
 // ---------- the games catalogue editor ----------
 
 function GamesEditor({ game, notify }) {
-  const { games, state, actions } = game
+  const { games, state, actions, nextGame, playedIds = [] } = game
   const [editingId, setEditingId] = useState(null)
   const [adding, setAdding] = useState(false)
   const runningId = state?.status !== 'idle' ? state?.game_id : null
@@ -100,8 +100,12 @@ function GamesEditor({ game, notify }) {
     return res
   }
 
-  async function toggle(g) {
-    const res = await actions.updateGame(g.id, { active: !g.active })
+  const [moving, setMoving] = useState(false)
+  async function move(g, dir) {
+    if (moving) return
+    setMoving(true)
+    const res = await actions.moveGame(g.id, dir)
+    setMoving(false)
     if (res?.error) notify(res.error, true)
   }
 
@@ -118,15 +122,15 @@ function GamesEditor({ game, notify }) {
         <h2 className="dash-section-title">Game list</h2>
         <span className="section-caption-tag">{games.length} games</span>
       </div>
-      <p className="host-note">Guests see the active games (view only). Hidden games stay here for you.</p>
+      <p className="host-note">This is the running order. Guests only see the next game that hasn&apos;t been played yet.</p>
 
       {games.length === 0 && <p className="host-note">No games yet. Add the first one below.</p>}
       <ul className="admin-game-list">
-        {games.map((g) => (
-          <li key={g.id} className={`admin-game-item ${g.active ? '' : 'is-off'}`}>
+        {games.map((g, i) => (
+          <li key={g.id} className="admin-game-item">
             {editingId === g.id ? (
               <GameForm
-                initial={{ title: g.title, description: g.description || '', kind: g.kind, active: g.active }}
+                initial={{ title: g.title, description: g.description || '', kind: g.kind, active: true }}
                 onSave={(draft) => save(g.id, draft)}
                 onCancel={() => setEditingId(null)}
                 submitLabel="Save game"
@@ -134,16 +138,34 @@ function GamesEditor({ game, notify }) {
             ) : (
               <>
                 <div className="admin-game-main">
-                  <strong>{g.title}</strong>
+                  <strong>
+                    <span className="admin-game-num">{String(i + 1).padStart(2, '0')}</span> {g.title}
+                  </strong>
                   <span className="admin-sub">
                     {KIND_LABEL[g.kind] || g.kind}
-                    {!g.active && ' · hidden from guests'}
+                    {playedIds.includes(g.id) && ' · played'}
+                    {nextGame?.id === g.id && ' · up next'}
                   </span>
                   {g.description && <span className="admin-game-desc">{g.description}</span>}
                 </div>
                 <div className="admin-game-tools">
-                  <button type="button" className="admin-mini-btn" onClick={() => toggle(g)}>
-                    {g.active ? 'Hide' : 'Show'}
+                  <button
+                    type="button"
+                    className="admin-mini-btn"
+                    onClick={() => move(g, -1)}
+                    disabled={moving || i === 0}
+                    aria-label={`Move ${g.title} up`}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-mini-btn"
+                    onClick={() => move(g, 1)}
+                    disabled={moving || i === games.length - 1}
+                    aria-label={`Move ${g.title} down`}
+                  >
+                    ↓
                   </button>
                   <button type="button" className="admin-mini-btn" onClick={() => setEditingId(g.id)}>
                     Edit
@@ -201,7 +223,7 @@ function NextUp({ game, notify }) {
       <NextTime game={game} notify={notify} />
       {choices.length === 0 ? (
         <p className="host-note">
-          {activeGames.length === 0 ? 'No active games yet.' : 'Every active game has been played.'}
+          {activeGames.length === 0 ? 'No games yet.' : 'Every game has been played.'}
         </p>
       ) : (
         <>
@@ -324,7 +346,7 @@ function StartRound({ game, notify }) {
         <h2 className="dash-section-title">Start a game</h2>
       </div>
       {activeGames.length === 0 ? (
-        <p className="host-note">No active games. Add one or show a hidden game in the list below.</p>
+        <p className="host-note">No games yet. Add one in the list below.</p>
       ) : (
         <>
           <div className="admin-pick-list" role="radiogroup" aria-label="Game to start">

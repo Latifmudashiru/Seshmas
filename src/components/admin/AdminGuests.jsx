@@ -17,9 +17,13 @@ export default function AdminGuests({ players, teamsState, playerId, notify, onO
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return [...players]
-      .filter((p) => !needle || String(p.name).toLowerCase().includes(needle))
+      .filter((p) => {
+        if (!needle) return true
+        const hay = [p.name, p.instagram, teamOf[p.id]?.name].filter(Boolean).join(' ').toLowerCase()
+        return hay.includes(needle.replace(/^@/, ''))
+      })
       .sort((a, b) => Number(!!b.is_admin) - Number(!!a.is_admin) || String(a.name).localeCompare(String(b.name)))
-  }, [players, q])
+  }, [players, q, teamOf])
 
   async function toggleAdmin(p) {
     const next = !p.is_admin
@@ -47,18 +51,32 @@ export default function AdminGuests({ players, teamsState, playerId, notify, onO
         <span className="section-caption-tag">{players.length} joined</span>
       </div>
 
-      {players.length > 6 && (
-        <input
-          className="admin-input"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search guests"
-          aria-label="Search guests"
-        />
+      {players.length > 0 && (
+        <div className="admin-search">
+          <svg className="admin-search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+            <line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <input
+            className="admin-input admin-search-input"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Find a guest by name, Instagram or team"
+            aria-label="Find a guest"
+          />
+          {q && (
+            <button type="button" className="admin-search-clear" onClick={() => setQ('')} aria-label="Clear search">
+              ×
+            </button>
+          )}
+        </div>
       )}
 
       {players.length === 0 ? (
         <p className="host-note">Nobody has joined yet.</p>
+      ) : list.length === 0 ? (
+        <p className="host-note">No guest matches &quot;{q.trim()}&quot;.</p>
       ) : (
         <ul className="host-person-list">
           {list.map((p) => {

@@ -338,34 +338,51 @@ function Notice({ text }) {
   )
 }
 
-function Lobby({ guestCount, games, size }) {
+function useTvCountdown(atIso, offsetMs) {
+  const at = atIso ? Date.parse(atIso) : null
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!at) return undefined
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [at])
+  if (!at) return null
+  const total = Math.max(0, Math.ceil((at - (now + (offsetMs || 0))) / 1000))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (total === 0) return 'Starting now'
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(s).padStart(2, '0')}`
+}
+
+function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
   const partyCode = DEMO_MODE ? MOCK_PARTY_CODE : PARTY_CODE
   const url = window.location.origin + window.location.pathname
   const shown = url.replace(/^https?:\/\//, '').replace(/\/$/, '')
-  const qr = Math.round(Math.min(size.h * 0.5, size.w * 0.26))
+  const qr = Math.round(Math.min(size.h * 0.28, size.w * 0.2))
+  const startsIn = useTvCountdown(nextGameAt, offsetMs)
   return (
     <div className="tv-lobby">
       <div className="tv-lobby-main">
         <span className="tv-kicker">PGLA PRESENTS</span>
         <h1 className="tv-brand">SeshMas</h1>
-        <p className="tv-tagline">The Christmas Party</p>
-        <div className="tv-games">
-          <h2 className="tv-panel-title">Up next</h2>
-          {games.length === 0 ? (
-            <p className="tv-muted">Games will be announced soon</p>
+        <p className="tv-tagline">The Christmas Party · 2026</p>
+        <div className="tv-next-card">
+          <div className="tv-next-head">
+            <span className="tv-label tv-label-gold">UP NEXT</span>
+            {startsIn && nextGame && <span className="tv-next-timer">{startsIn}</span>}
+          </div>
+          {nextGame ? (
+            <>
+              <strong className="tv-next-title">{nextGame.title}</strong>
+              {nextGame.description && <span className="tv-next-desc">{nextGame.description}</span>}
+            </>
           ) : (
-            <ul>
-              {games.slice(0, 6).map((g) => (
-                <li key={g.id}>
-                  <strong>{g.title}</strong>
-                  {g.description && <span>{g.description}</span>}
-                </li>
-              ))}
-            </ul>
+            <p className="tv-muted">Games will be announced soon</p>
           )}
         </div>
       </div>
-      <aside className="tv-join">
+      <aside className="tv-join tv-join-panel">
         <span className="tv-label tv-label-gold">SCAN TO JOIN</span>
         <div className="tv-qr">
           <QRCodeSVG value={url} size={qr} marginSize={0} fgColor="#0A0506" bgColor="#FFF8F0" style={{ width: qr, height: qr, display: 'block' }} />
@@ -392,7 +409,7 @@ function TeamStandings({ teams }) {
     <div className="tv-board tv-board-teams">
       <span className="tv-kicker">TEAM STANDINGS</span>
       <div className={podium.any ? 'tv-board-split' : undefined}>
-        {podium.any && <Podium entries={podium.entries} variant="team" showValues className="quiz-podium tv-team-podium" />}
+        {podium.any && <Podium entries={podium.entries} variant="team" showValues grand className="quiz-podium tv-team-podium" />}
         <Bars rows={rows} empty="No teams yet" />
       </div>
     </div>
@@ -470,7 +487,16 @@ export default function TvDisplay() {
   else if (screen === 'quiz') body = <QuizScreen quiz={quiz} />
   else if (screen === 'teams') body = <TeamStandings teams={teams} />
   else if (screen === 'quizboard') body = <QuizBoard rows={quizBoard} />
-  else body = <Lobby guestCount={players.length} games={game.nextGame ? [game.nextGame] : []} size={size} />
+  else
+    body = (
+      <Lobby
+        guestCount={players.length}
+        nextGame={game.nextGame}
+        nextGameAt={game.nextGameAt}
+        offsetMs={game.serverOffsetMs}
+        size={size}
+      />
+    )
 
   // a new screen (or question) fades in
   const key = screen === 'quiz' ? `quiz-${quiz.status}-${quiz.questionNumber}` : screen
@@ -493,7 +519,7 @@ export default function TvDisplay() {
       </div>
 
       <div className="tv-chrome">
-        <span className={`tv-live ${live ? 'on' : ''}`} title={live ? 'Live' : 'Connecting'} aria-label={live ? 'Live' : 'Connecting'} />
+        <span className={`tv-live ${live ? 'on' : ''}`}>{live ? 'LIVE' : 'CONNECTING'}</span>
         <button type="button" className={`tv-fs ${uiVisible ? 'show' : ''}`} onClick={toggleFullscreen} tabIndex={uiVisible ? 0 : -1}>
           {isFull ? 'Exit fullscreen' : 'Fullscreen'}
         </button>

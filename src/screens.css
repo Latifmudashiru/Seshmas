@@ -308,3 +308,102 @@
   font-size: 12px;
 }
 .convo.unread .convo-meta time { color: #fff; font-weight: 600; }
+
+/* =================== Grand team podium (phone + TV) =================== */
+.podium-grand {
+  position: relative;
+  isolation: isolate;
+  row-gap: 0;
+  padding-top: 10px;
+}
+/* soft gold spotlight falling on the winner */
+.pod-spotlight {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 62%;
+  height: 92%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse 50% 70% at 50% 0%, rgba(244, 219, 141, 0.38), rgba(221, 168, 58, 0.08) 60%, transparent 75%);
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+.podium-grand .pod { position: relative; }
+.podium-grand .pod-who { position: relative; gap: 6px; }
+.pod-crown {
+  width: 40px;
+  height: auto;
+  margin-bottom: -4px;
+  filter: drop-shadow(0 0 10px rgba(244, 219, 141, 0.7));
+}
+.podium-grand .pod-team-badge {
+  margin-bottom: 2px;
+  border: 3px solid #f4db8d;
+  box-shadow: 0 0 0 3px rgba(10, 4, 5, 0.9), 0 0 20px var(--team), 0 6px 16px rgba(0, 0, 0, 0.5) !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.podium-grand .pod.silver .pod-team-badge { border-color: #dfe3ea; }
+.podium-grand .pod.bronze .pod-team-badge { border-color: #e09a6c; }
+.podium-grand .pod-name {
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.podium-grand .pod-1 .pod-name { font-size: 17px; }
+.podium-grand .pod-block {
+  position: relative;
+  overflow: hidden;
+  padding-top: 16px;
+  border-radius: 14px 14px 0 0;
+}
+/* glossy sheen down the left of each block */
+.podium-grand .pod-block::before {
+  content: '';
+  position: absolute;
+  inset: 0 55% 0 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+/* tiny stars on the gold block */
+.podium-grand .pod.gold .pod-block::after {
+  content: '✦  ✧  ✦';
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: rgba(90, 50, 0, 0.55);
+  pointer-events: none;
+}
+/* team-coloured ribbon across the top of each block */
+.pod-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--gold);
+  opacity: 0.95;
+}
+.podium-grand .pod-place {
+  font-family: var(--font-display, var(--font-heading));
+  font-size: 34px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.podium-grand .pod-1 .pod-place { font-size: 42px; }
+.podium-grand .pod-1 .pod-block { height: 150px; }
+.podium-grand .pod-2 .pod-block { height: 112px; }
+.podium-grand .pod-3 .pod-block { height: 86px; }
+/* the stage the blocks stand on */
+.pod-stage {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 10px;
+  margin: 0 -6px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, #f4db8d, #b8862b);
+  box-shadow: 0 6px 18px rgba(221, 168, 58, 0.35), 0 2px 0 rgba(0, 0, 0, 0.4);
+}

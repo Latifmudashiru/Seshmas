@@ -60,7 +60,7 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
           </div>
         ) : teamPodium.any ? (
           <>
-            <Podium entries={teamPodium.entries} variant="team" showValues={isAdmin} />
+            <Podium entries={teamPodium.entries} variant="team" showValues={isAdmin} grand />
 
             {/* Rest of the teams (admin only: it would be a full ranking) */}
             {isAdmin && restTeams.length > 0 && (

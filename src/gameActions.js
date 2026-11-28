@@ -275,6 +275,28 @@ export async function updateGame(client, id, input) {
   }
 }
 
+// Swap a game with its neighbour (dir -1 = up, +1 = down) in the running order.
+export async function moveGame(client, id, dir, games) {
+  try {
+    const list = [...(games || [])]
+    const i = list.findIndex((g) => g.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= list.length) return { error: null }
+    ;[list[i], list[j]] = [list[j], list[i]]
+    // renumber everything 0..n-1 so ties or gaps from older data never break the order
+    const changed = list
+      .map((g, pos) => ({ g, pos }))
+      .filter(({ g, pos }) => (g.position ?? 0) !== pos)
+    for (const { g, pos } of changed) {
+      const { error } = await client.from('games').update({ position: pos }).eq('id', g.id)
+      if (error) return { error: msg(error) }
+    }
+    return { error: null }
+  } catch (e) {
+    return { error: msg(e) }
+  }
+}
+
 // "Up next" is the first unplayed active game in catalogue order, so making a game next just
 // moves it to the front of the list.
 export async function setNextGame(client, id, games) {

@@ -6,6 +6,111 @@ import { MOCK_PARTY_CODE } from '../mockData'
 import { supabase, PARTY_CODE, DEMO_MODE } from '../supabase'
 import { IconInstagram, IconCamera, IconCheck, IconBack } from './Icons'
 
+// Gold sparkle burst: little stars fly out from the centre once when mounted.
+const BURST = Array.from({ length: 14 }, (_, i) => {
+  const angle = (i / 14) * Math.PI * 2
+  const dist = 62 + (i % 3) * 16
+  return { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist, d: 0.05 * (i % 5), s: 6 + (i % 3) * 3 }
+})
+
+function SparkleBurst() {
+  return (
+    <div className="sparkle-burst" aria-hidden="true">
+      {BURST.map((b, i) => (
+        <motion.span
+          key={i}
+          className="sparkle-burst-dot"
+          style={{ width: b.s, height: b.s }}
+          initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
+          animate={{ x: b.x, y: b.y, scale: [0, 1.2, 0.6], opacity: [1, 1, 0] }}
+          transition={{ duration: 1.1, delay: 0.15 + b.d, ease: [0.16, 1, 0.3, 1] }}
+        />
+      ))}
+    </div>
+  )
+}
+
+// Slow twinkling stars scattered around a card.
+const TWINKLES = [
+  { top: '12%', left: '7%', d: 0 },
+  { top: '22%', left: '90%', d: 0.8 },
+  { top: '70%', left: '5%', d: 1.6 },
+  { top: '80%', left: '93%', d: 0.4 },
+  { top: '8%', left: '62%', d: 1.2 },
+  { top: '88%', left: '40%', d: 2 },
+]
+
+function Twinkles() {
+  return (
+    <div className="twinkle-layer" aria-hidden="true">
+      {TWINKLES.map((t, i) => (
+        <span key={i} className="twinkle-star" style={{ top: t.top, left: t.left, animationDelay: `${t.d}s` }}>
+          ✦
+        </span>
+      ))}
+    </div>
+  )
+}
+
+// Static Christmas trimmings for the selfie card: holly corners, baubles, candy canes, snowflakes.
+function Holly({ x, y, r = 0, s = 1 }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+      <path d="M0,0 C-14,-9 -19,-2 -16,7 C-11,11 -5,9 0,4 Z" fill="#1C5D38" stroke="#0D331E" strokeWidth="0.8" />
+      <path d="M0,0 C-7,-2 -11,2 -9,4" stroke="#48B875" strokeWidth="0.7" fill="none" />
+      <path d="M0,0 C14,-9 19,-2 16,7 C11,11 5,9 0,4 Z" fill="#1E653D" stroke="#0D331E" strokeWidth="0.8" />
+      <path d="M0,0 C7,-2 11,2 9,4" stroke="#48B875" strokeWidth="0.7" fill="none" />
+      <circle cx="-4" cy="5" r="4" fill="#D90429" stroke="#5E000D" strokeWidth="0.8" />
+      <circle cx="4" cy="5" r="4" fill="#EF233C" stroke="#5E000D" strokeWidth="0.8" />
+      <circle cx="0" cy="9" r="4.2" fill="#BA181B" stroke="#5E000D" strokeWidth="0.8" />
+      <circle cx="-5" cy="3.6" r="1.2" fill="#FFA5B2" />
+      <circle cx="3" cy="3.6" r="1.2" fill="#FFA5B2" />
+    </g>
+  )
+}
+
+function Bauble({ x, y, r = 7, color = '#D90429', hang = 14 }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <line x1="0" y1={-hang} x2="0" y2={-r} stroke="#DDA83A" strokeWidth="0.8" />
+      <rect x="-2.5" y={-r - 3} width="5" height="3.5" rx="1" fill="#DDA83A" />
+      <circle cx="0" cy="0" r={r} fill={color} stroke="rgba(0,0,0,0.35)" strokeWidth="0.6" />
+      <path d={`M${-r * 0.75},${-r * 0.1} Q0,${r * 0.35} ${r * 0.75},${-r * 0.1}`} stroke="#F4DB8D" strokeWidth="0.9" fill="none" opacity="0.85" />
+      <circle cx={-r * 0.35} cy={-r * 0.35} r={r * 0.22} fill="#fff" opacity="0.55" />
+    </g>
+  )
+}
+
+function Snowflake({ x, y, s = 1, o = 0.8 }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} stroke="#F4DB8D" strokeWidth="1.1" strokeLinecap="round" opacity={o}>
+      {[0, 60, 120].map((a) => (
+        <g key={a} transform={`rotate(${a})`}>
+          <line x1="0" y1="-8" x2="0" y2="8" />
+          <line x1="-2.5" y1="-5.5" x2="0" y2="-3.5" />
+          <line x1="2.5" y1="-5.5" x2="0" y2="-3.5" />
+          <line x1="-2.5" y1="5.5" x2="0" y2="3.5" />
+          <line x1="2.5" y1="5.5" x2="0" y2="3.5" />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function SelfieTrimmings() {
+  return (
+    <svg className="selfie-trimmings" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
+      {/* holly in the top corners, one bauble each side, two snowflakes */}
+      <Holly x={22} y={22} r={-30} s={1.05} />
+      <Holly x={378} y={22} r={30} s={1.05} />
+      <Bauble x={58} y={30} r={7} color="#D90429" hang={30} />
+      <Bauble x={342} y={30} r={7} color="#D90429" hang={30} />
+      <Snowflake x={48} y={200} s={0.9} o={0.55} />
+      <Snowflake x={352} y={200} s={0.9} o={0.55} />
+    </svg>
+  )
+}
+
 function ChristmasWreathDecoration() {
   return (
     <svg
@@ -122,7 +227,8 @@ export default function JoinFlow({ onJoined }) {
       return
     }
 
-    if (trimmed !== partyCode.toUpperCase() && trimmed !== 'SESHMAS' && trimmed !== 'SESHMAS24') {
+    const accepted = [partyCode.toUpperCase(), 'SESHMAS', 'SESHMAS26', 'SESHMAS24']
+    if (!accepted.includes(trimmed)) {
       setError('Invalid party code. Please check your invitation.')
       return
     }
@@ -273,7 +379,7 @@ export default function JoinFlow({ onJoined }) {
           <span className="brand-presents-text">PGLA PRESENTS</span>
           <h1 className="brand-title-gold">SeshMas</h1>
           <div className="brand-gold-divider" />
-          <p className="brand-tagline-text">Private Holiday Experience</p>
+          <p className="brand-tagline-text">Private Christmas Experience</p>
         </header>
 
         <AnimatePresence mode="wait">
@@ -370,25 +476,62 @@ export default function JoinFlow({ onJoined }) {
                 </button>
               </div>
 
-              <div className="form-section-card luxury-card">
-                <div className="section-header-row">
-                  <span className="section-number">✦</span>
-                  <div>
-                    <h2 className="section-heading">You’re In</h2>
-                    <p className="section-subtext">Been here before? Log in with your username. New guest? Sign up.</p>
-                  </div>
-                </div>
+              <div className="grand-card choice-lobby-card">
+                <Twinkles />
+                <motion.div
+                  className="grand-emblem"
+                  initial={{ scale: 0, rotate: -90, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 220, damping: 14, delay: 0.1 }}
+                >
+                  <span className="grand-emblem-ring" />
+                  <svg className="grand-emblem-star" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true">
+                    <path d="M0,-11 C1,-3 3,-1 11,0 C3,1 1,3 0,11 C-1,3 -3,1 -11,0 C-3,-1 -1,-3 0,-11 Z" fill="#F4DB8D" />
+                  </svg>
+                  <SparkleBurst />
+                </motion.div>
+                <motion.span
+                  className="brand-presents-text grand-kicker"
+                  initial={{ opacity: 0, letterSpacing: '0.6em' }}
+                  animate={{ opacity: 1, letterSpacing: '0.32em' }}
+                  transition={{ duration: 0.9, delay: 0.35 }}
+                >
+                  CODE ACCEPTED
+                </motion.span>
+                <motion.h2
+                  className="grand-title"
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <span className="grand-title-small">Welcome to the</span>
+                  <span className="grand-title-big">SeshMas Lobby</span>
+                </motion.h2>
+                <motion.div
+                  className="grand-divider"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.7, delay: 0.75 }}
+                >
+                  <span className="grand-divider-gem">✦</span>
+                </motion.div>
+                <motion.ul
+                  className="grand-facts"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.6, delay: 0.9 }}
+                >
+                  <li>Private PGLA party</li>
+                  <li>Invite-only access</li>
+                </motion.ul>
               </div>
 
-              <div className="form-submit-area" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <button type="button" className="btn-luxury-gold" onClick={() => goTo('login')}>
-                  LOGIN
-                </button>
-                <button type="button" className="btn-luxury-outline"
-                  onClick={() => goTo('signup')}
-                  style={{ width: '100%', minHeight: 52, fontSize: '14px', letterSpacing: '0.08em' }}
-                >
+              <div className="form-submit-area choice-actions">
+                <button type="button" className="btn-luxury-gold" onClick={() => goTo('signup')}>
                   SIGN UP
+                </button>
+                <button type="button" className="choice-login-link" onClick={() => goTo('login')}>
+                  Already signed up? Log back in
                 </button>
               </div>
 
@@ -556,7 +699,8 @@ export default function JoinFlow({ onJoined }) {
 
                 <div className="selfie-capture-wrapper">
                   {selfie ? (
-                    <div className="selfie-preview-box centered">
+                    <div className="selfie-preview-box centered selfie-grand">
+                      <SelfieTrimmings />
                       <div className="selfie-festive-wreath-wrap">
                         <ChristmasWreathDecoration />
                         <div className="selfie-preview-container">
@@ -564,12 +708,14 @@ export default function JoinFlow({ onJoined }) {
                             <img src={selfie} alt="Selfie preview" className="selfie-img" />
                           </div>
                           <span className="selfie-verified-circle" title="Verified">
-                            <IconCheck size={11} />
+                            <IconCheck size={13} />
                           </span>
                         </div>
                       </div>
                       <div className="selfie-action-info centered">
-                        <strong className="selfie-ready-text">SELFIE CAPTURED</strong>
+                        <span className="brand-presents-text selfie-grand-kicker">VIP PASS PHOTO</span>
+                        <strong className="selfie-ready-text">Selfie Captured</strong>
+                        <span className="selfie-grand-sub">Looking festive. You&apos;re red-carpet ready.</span>
                         <button
                           type="button"
                           className="btn-retake-selfie"

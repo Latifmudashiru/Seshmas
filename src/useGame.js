@@ -14,6 +14,7 @@ import {
   fetchRound,
   setTvView,
   setNextGameAt,
+  moveGame,
   measureClockOffset,
   startCountdown,
   updateGame,
@@ -223,6 +224,7 @@ export function useGame({ isAdmin }) {
       addGame: (input) => afterEdit(addGame(supabase, input, gamesRef.current)),
       updateGame: (id, input) => afterEdit(updateGame(supabase, id, input)),
       deleteGame: (id) => afterEdit(deleteGame(supabase, id)),
+      moveGame: (id, dir) => afterEdit(moveGame(supabase, id, dir, gamesRef.current)),
       setNext: (id) => afterEdit(setNextGame(supabase, id, gamesRef.current)),
       setTvView: async (view) => {
         const res = await setTvView(supabase, view)
@@ -248,7 +250,8 @@ export function useGame({ isAdmin }) {
     return () => clearInterval(id)
   }, [isAdmin, expired, actions])
 
-  const activeGames = useMemo(() => games.filter((g) => g.active), [games])
+  // Every game is shown (no hide/show any more); the admin's list order is the running order.
+  const activeGames = games
 
   // The one game guests get to see: the first active game (catalogue order) not played yet and
   // not the one running right now. Admins still see the whole list.

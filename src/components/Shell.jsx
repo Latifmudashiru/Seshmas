@@ -126,7 +126,13 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
       <header className="topbar">
         <div className="topbar-in">
           <div className="topbar-brand-wrap">
-            <span className="brand-presents-text topbar-presents">PGLA PRESENTS</span>
+            <span className="brand-presents-text topbar-presents" aria-label="PGLA presents">
+              {'PGLA PRESENTS'.split('').map((ch, i) => (
+                <span key={i} aria-hidden="true">
+                  {ch === ' ' ? ' ' : ch}
+                </span>
+              ))}
+            </span>
             <span className="logo" style={{ fontSize: '22px' }}>SeshMas</span>
           </div>
           <div className="host-topbar-right">
