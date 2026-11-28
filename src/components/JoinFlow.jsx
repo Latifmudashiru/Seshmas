@@ -199,6 +199,7 @@ export default function JoinFlow({ onJoined }) {
   const [name, setName] = useState(draft.name || '')
   const [instagram, setInstagram] = useState(draft.instagram || '')
   const [noDrink, setNoDrink] = useState(!!draft.noDrink)
+  const [flyerOpen, setFlyerOpen] = useState(false)
   const [selfie, setSelfie] = useState(draft.selfie || null)
 
   useEffect(() => {
@@ -526,6 +527,11 @@ export default function JoinFlow({ onJoined }) {
                   <li>Private PGLA party</li>
                   <li>Invite-only access</li>
                 </motion.ul>
+                {/* The party flyer inside the welcome card: tap to see it full screen */}
+                <button type="button" className="lobby-flyer" onClick={() => setFlyerOpen(true)} aria-label="View the SeshMas invite">
+                  <img src="/seshmas-flyer.jpg" alt="SeshMas invite: 12th December, 2pm to 10pm, Christmas themed dress code" />
+                  <span className="lobby-flyer-hint">Tap to view the invite</span>
+                </button>
               </div>
 
               <div className="form-submit-area choice-actions">
@@ -536,6 +542,31 @@ export default function JoinFlow({ onJoined }) {
                   Already signed up? Log back in
                 </button>
               </div>
+
+              <AnimatePresence>
+                {flyerOpen && (
+                  <motion.div
+                    className="lobby-flyer-full"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="SeshMas invite"
+                    onClick={() => setFlyerOpen(false)}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                  >
+                    <motion.img
+                      src="/seshmas-flyer.jpg"
+                      alt="SeshMas invite"
+                      initial={{ scale: 0.9 }}
+                      animate={{ scale: 1 }}
+                      exit={{ scale: 0.9 }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+                    />
+                    <span className="lobby-flyer-close">Tap anywhere to close</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <footer className="join-footer-credit">
                 <span>PRESENTED BY PGLA · ALL RIGHTS RESERVED</span>

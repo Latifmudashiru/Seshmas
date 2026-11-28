@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#a3161f"/><text x="32" y="47" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="42" fill="#e2b765">S</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a0a14"/>
+      <stop offset="1" stop-color="#160308"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0.5" cy="0.15" r="0.6">
+      <stop offset="0" stop-color="#b8362e" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#b8362e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffeeba"/>
+      <stop offset="1" stop-color="#b87e28"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="14" fill="url(#light)"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="11" fill="none" stroke="#dda83a" stroke-opacity="0.6" stroke-width="1.2"/>
+  <text x="32" y="48" text-anchor="middle" font-family="'Times New Roman', Times, Georgia, serif" font-size="50" fill="url(#gold)">S</text>
+</svg>

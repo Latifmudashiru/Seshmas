@@ -86,19 +86,9 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
           </div>
           <h2 className="banner-callout-title">Waiting for Your Team</h2>
           <p className="banner-callout-sub">
-            The admin will put you on a team. It shows up here as soon as it's set.
+            The admin will put you on a team. It shows up here as soon as it's set. Peek the rosters in Teams &amp;
+            Rosters below.
           </p>
-          <motion.button
-            type="button"
-            className="btn-luxury-gold"
-            style={{ width: '100%', marginTop: 12 }}
-            onClick={() => openTeamPeek(null)}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.96 }}
-            transition={{ type: 'spring', damping: 20, stiffness: 400 }}
-          >
-            PEEK THE TEAMS →
-          </motion.button>
         </motion.div>
       ) : (
         <div className="guest-my-team-pill-card luxury-card">
