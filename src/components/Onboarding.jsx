@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { markTeamSeen } from './TeamToast'
+import TeamSymbol from './TeamSymbol'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../useGame'
 import { useTeams } from '../useTeams'
@@ -61,6 +63,9 @@ export default function Onboarding({ playerId, guestName, onDone }) {
             <span className="waiting-brand-presents">YOUR TEAM</span>
             {myTeam ? (
               <>
+                <div className="onboard-team-symbol" style={{ color: myTeam.color }}>
+                  <TeamSymbol team={myTeam} />
+                </div>
                 <h1 className="onboard-title onboard-team-name">{myTeam.name}</h1>
                 {myTeam.tagline && <p className="onboard-sub">{myTeam.tagline}</p>}
                 <ul className="onboard-members">
@@ -81,7 +86,15 @@ export default function Onboarding({ playerId, guestName, onDone }) {
               </>
             )}
 
-            <button type="button" className="btn-luxury-gold onboard-btn" onClick={onDone}>
+            <button
+              type="button"
+              className="btn-luxury-gold onboard-btn"
+              onClick={() => {
+                // they've just seen their team here, so no "You're on a team" pop-up for it
+                if (myTeam) markTeamSeen(playerId, myTeam.id)
+                onDone()
+              }}
+            >
               ENTER THE PARTY →
             </button>
             <button type="button" className="link onboard-back" onClick={() => setStep('games')}>

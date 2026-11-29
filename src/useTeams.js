@@ -2,6 +2,22 @@ import { useState, useCallback, useMemo } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
 import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned, orderTeams } from './teamShuffle'
+import { TEAM_SYMBOLS, symbolColor } from './teamActions'
+
+// Every team shows the colour of its badge. Teams made before badges existed get a stable stand-in
+// badge (from the id) that no other team has.
+function withSymbols(teams) {
+  const used = new Set(teams.map((t) => t.symbol).filter((s) => TEAM_SYMBOLS.includes(s)))
+  return teams.map((t) => {
+    if (TEAM_SYMBOLS.includes(t.symbol)) return { ...t, color: symbolColor(t.symbol) }
+    let h = 0
+    for (const ch of String(t.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+    let symbol = TEAM_SYMBOLS[h % TEAM_SYMBOLS.length]
+    for (let i = 0; i < TEAM_SYMBOLS.length && used.has(symbol); i++) symbol = TEAM_SYMBOLS[(h + i + 1) % TEAM_SYMBOLS.length]
+    used.add(symbol)
+    return { ...t, symbol, color: symbolColor(symbol) }
+  })
+}
 
 // Shared last-fetched data so screens that mount later render straight away (see usePlayers).
 let cache = null
@@ -75,7 +91,7 @@ export function useTeams(playerId) {
     })
     // Stable team order (never by points) so the order can't leak the standings to guests.
     // Admin screens sort by totalPoints themselves.
-    return orderTeams(enriched)
+    return withSymbols(orderTeams(enriched))
   }, [teams, players, teamTotals, myTeamId])
 
   // Players with no team (late joiners), oldest first

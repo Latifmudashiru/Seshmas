@@ -392,3 +392,14 @@ alter table players add column if not exists no_drink boolean not null default f
 -- drinker_id is drinker 1, drinker2_id is drinker 2. Both re-drawn at random when a game starts.
 -- =====================================================================================
 alter table teams add column if not exists drinker2_id uuid references players(id) on delete set null;
+
+-- =====================================================================================
+-- PART 11: TEAM SYMBOLS
+-- Each team has a badge (one of 8: crown, candle, reindeer, bell, bauble, gift, snowflake, tree;
+-- images in public/teams/) shown next to its name. Drawn at random when the team is created; the
+-- team colour is the badge's own colour (fixed in src/teamActions.js). No two teams share a badge
+-- or a colour.
+-- =====================================================================================
+alter table teams add column if not exists symbol text;
+create unique index if not exists teams_color_unique on teams (lower(color)) where color is not null;
+create unique index if not exists teams_symbol_unique on teams (symbol) where symbol is not null;

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import TeamSymbol from '../TeamSymbol'
 import { supabase } from '../../supabase'
 import { rerollDrinkerSlot } from '../../teamShuffle'
 
@@ -36,6 +37,7 @@ export default function DrinkerPanel({ teams, notify, title = 'Dedicated drinker
               <li key={t.id} className="drinker-panel-team">
                 <span className="team-color-dot" style={{ backgroundColor: t.color }} />
                 <strong className="drinker-panel-name" style={{ color: t.color }}>
+                  <TeamSymbol team={t} />
                   {t.name}
                 </strong>
                 <div className="drinker-panel-slots">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { useQuestionClock } from '../useQuestionClock'
 import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
@@ -90,7 +91,7 @@ function TeamRows({ rows }) {
       <span className="rank-num">{t.rank}</span>
       <span className="rank-who">
         <span className="team-color-dot" style={{ backgroundColor: t.color }} />
-        <strong style={{ color: t.color }}>{t.name}</strong>
+        <strong style={{ color: t.color }}><TeamSymbol team={t} />{t.name}</strong>
       </span>
       <span className="score">{t.points}</span>
     </div>

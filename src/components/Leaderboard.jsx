@@ -1,4 +1,5 @@
 import { STATUS_LABEL } from '../gameLogic'
+import TeamSymbol from './TeamSymbol'
 import { teamPodiumEntries } from '../podiumData'
 import Podium from './Podium'
 import { IconTrophy } from './Icons'
@@ -16,6 +17,9 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
   const teamPodium = teamPodiumEntries(teams)
   const sortedTeams = [...teams].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0))
   const restTeams = sortedTeams.slice(3)
+  // The podium is the big reveal: only once every game of the night has been played.
+  const played = new Set(game?.playedIds || [])
+  const allPlayed = activeGames.length > 0 && activeGames.every((g) => played.has(g.id)) && !running
 
   return (
     <section className="screen games-screen">
@@ -43,47 +47,33 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
         )}
       </div>
 
-      {/* Top 3 teams (everyone sees the order; only admins see the points) */}
-      <div className="timeline-game-card luxury-card">
-        <div className="game-card-top-row">
-          <span className="game-round-pill">TEAM PODIUM</span>
-        </div>
-        {teams.length === 0 ? (
-          <div style={{ padding: '20px 8px', textAlign: 'center' }}>
-            <IconTrophy size={36} style={{ opacity: 0.4, margin: '0 auto 12px', display: 'block', color: 'var(--gold)' }} />
-            <h3 style={{ fontFamily: 'var(--font-heading)', color: 'var(--gold-light)', fontSize: '18px', marginBottom: '6px' }}>
-              No Teams Yet
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
-              The admin hasn&apos;t created any teams yet.
-            </p>
+      {/* Top 3 teams, shown after the last game (everyone sees the order; only admins see the points) */}
+      {allPlayed && teams.length > 0 && teamPodium.any && (
+        <div className="timeline-game-card luxury-card">
+          <div className="game-card-top-row">
+            <span className="game-round-pill">TEAM PODIUM</span>
           </div>
-        ) : teamPodium.any ? (
-          <>
-            <Podium entries={teamPodium.entries} variant="team" showValues={isAdmin} grand />
+          <Podium entries={teamPodium.entries} variant="team" showValues={isAdmin} grand />
 
-            {/* Rest of the teams (admin only: it would be a full ranking) */}
-            {isAdmin && restTeams.length > 0 && (
-              <div className="list">
-                {restTeams.map((team, idx) => (
-                  <div className="rank-row" key={team.id}>
-                    <span className="rank-num">{idx + 4}</span>
-                    <div className="rank-who" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span
-                        style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: team.color, flexShrink: 0 }}
-                      />
-                      <strong style={{ color: team.color }}>{team.name}</strong>
-                    </div>
-                    <span className="score">{team.totalPoints || 0}</span>
+          {/* Rest of the teams (admin only: it would be a full ranking) */}
+          {isAdmin && restTeams.length > 0 && (
+            <div className="list">
+              {restTeams.map((team, idx) => (
+                <div className="rank-row" key={team.id}>
+                  <span className="rank-num">{idx + 4}</span>
+                  <div className="rank-who" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span
+                      style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: team.color, flexShrink: 0 }}
+                    />
+                    <strong style={{ color: team.color }}><TeamSymbol team={team} />{team.name}</strong>
                   </div>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="game-card-type">No team points yet. The podium appears after the first round.</p>
-        )}
-      </div>
+                  <span className="score">{team.totalPoints || 0}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Full roster breakdown (admin only) */}
       {isAdmin && sortedTeams.length > 0 && (
@@ -100,7 +90,7 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span className="team-rank-digit">{idx + 1}</span>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: t.color }} />
-                  <strong style={{ color: t.color }}>{t.name}</strong>
+                  <strong style={{ color: t.color }}><TeamSymbol team={t} />{t.name}</strong>
                   <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>({t.memberCount || 0} members)</span>
                 </div>
                 <span className="team-score-pill" style={{ color: t.color, borderColor: `${t.color}55` }}>

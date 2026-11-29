@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import TeamSymbol from '../TeamSymbol'
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'framer-motion'
 import { supabase } from '../../supabase'
 import { addTeamPoints } from '../../gameActions'
@@ -62,7 +63,7 @@ function TeamScoreCard({ team, rank, onAdd, pending, saving }) {
 
         <div className="score-swipe-mid">
           <span className="score-swipe-rank">#{rank}</span>
-          <strong className="score-swipe-name">{team.name}</strong>
+          <strong className="score-swipe-name"><TeamSymbol team={team} />{team.name}</strong>
           <span className="score-swipe-total">
             <motion.span key={shown} initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={{ duration: 0.2 }}>
               {shown}

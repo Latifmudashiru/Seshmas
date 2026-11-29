@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
@@ -93,17 +94,15 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
 
       {/* Main VIP Instagram Pass Card */}
       <div className="vip-pass-card luxury-card">
-        <div className="vip-pass-header" style={{ alignItems: 'center', gap: 14 }}>
-          <Avatar player={me} size={58} />
-          <div className="vip-pass-user" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {/* SeshMas logo top left, title beside it; the guest's photo is down in the ROLE box */}
+        <div className="vip-pass-header vip-pass-header-logo">
+          <img className="vip-pass-logo" src="/icon-512.png" alt="SeshMas" width="44" height="44" />
+          <div className="vip-pass-user" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <span className="brand-presents-text" style={{ fontSize: '9px', letterSpacing: '0.24em', color: 'var(--gold)' }}>
               PGLA PRESENTS
             </span>
-            <span className="logo" style={{ fontSize: '26px', lineHeight: 1.1, color: 'var(--gold-light)' }}>
+            <span className="logo" style={{ fontSize: '24px', lineHeight: 1.1, color: 'var(--gold-light)' }}>
               SeshMas
-            </span>
-            <span className="vip-pass-tier" style={{ color: myTeam?.color || 'var(--gold-light)', marginTop: 2 }}>
-              {myTeam ? myTeam.name : 'SeshMas Attendee'}
             </span>
           </div>
         </div>
@@ -159,12 +158,17 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
         <div className="vip-pass-footer">
           <div>
             <span className="vip-pass-label">ALLIANCE</span>
+            {/* the badge sits on its own line between the label and the team name */}
+            <TeamSymbol team={myTeam} className="vip-alliance-badge" ring />
             <span className="vip-pass-val" style={{ color: myTeam?.color || 'inherit' }}>
               {myTeam?.name || 'Independent'}
             </span>
           </div>
           <div>
             <span className="vip-pass-label">ROLE</span>
+            <div className="vip-role-avatar">
+              <Avatar player={me} size={56} />
+            </div>
             <span className="vip-pass-val text-gold">
               {me?.id && (myTeam?.drinker_id === me.id || myTeam?.drinker2_id === me.id) ? 'Drinker' : 'Member'}
             </span>

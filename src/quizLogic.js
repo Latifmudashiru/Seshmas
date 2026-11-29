@@ -133,7 +133,7 @@ const lookup = (byId, id) => (byId instanceof Map ? byId.get(id) : byId ? byId[i
 export function quizTeamStandings(answers, questionsById, countedIds, players = [], teams = []) {
   const counted = new Set(countedIds || [])
   const teamOfPlayer = new Map((players || []).map((p) => [p.id, p.team_id || null]))
-  const byTeam = new Map((teams || []).map((t) => [t.id, { team_id: t.id, name: t.name, color: t.color, points: 0, correct: 0, answered: 0, rank: 0 }]))
+  const byTeam = new Map((teams || []).map((t) => [t.id, { team_id: t.id, name: t.name, color: t.color, symbol: t.symbol, points: 0, correct: 0, answered: 0, rank: 0 }]))
   for (const a of answers || []) {
     if (!counted.has(a.question_id)) continue
     const q = lookup(questionsById, a.question_id)

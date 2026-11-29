@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
 import { DEMO_MODE, PARTY_CODE } from '../supabase'
@@ -210,7 +211,7 @@ function DrinkersScreen({ game, teams, keepIds = null, onDone }) {
                 animate={{ opacity: 1, y: 0, rotateX: 0 }}
                 transition={{ delay: 0.08 * i, type: 'spring', stiffness: 200, damping: 18 }}
               >
-                <span className="dr-team-name">{t.name}</span>
+                <span className="dr-team-name"><TeamSymbol team={t} />{t.name}</span>
                 <div className="dr-slots">
                   {[t.drinker_id, t.drinker2_id].map((id, slot) => {
                     const final = t.members.find((m) => m.id === id) || null
@@ -405,7 +406,7 @@ function NowPlaying({ game, teams }) {
           <div className="np-drinkers-row">
             {rows.map((t) => (
               <div key={t.id} className="np-team" style={{ '--team': t.color || '#DDA83A' }}>
-                <span className="np-team-name">{t.name}</span>
+                <span className="np-team-name"><TeamSymbol team={t} />{t.name}</span>
                 <div className="np-team-people">
                   {(t.drinkers || []).map((d) => (
                     <span key={d.id} className="np-person">
@@ -493,7 +494,7 @@ function Results({ game, players, teams, size }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: 1.1 + i * 0.25, type: 'spring', stiffness: 200, damping: 15 }}
             >
-              <span className="res-team-name">{t.name}</span>
+              <span className="res-team-name"><TeamSymbol team={t} />{t.name}</span>
               <div className="res-team-people">
                 {picked
                   .filter((p) => p.team_id === t.id)
@@ -783,7 +784,7 @@ function Bars({ rows, empty }) {
       {rows.map((r) => (
         <li key={r.id}>
           <div className="tv-bar-head">
-            <strong style={{ color: r.color }}>{r.name}</strong>
+            <strong style={{ color: r.color }}><TeamSymbol team={r} />{r.name}</strong>
             <span>{r.points}</span>
           </div>
           <div className="tv-bar-track">
@@ -884,7 +885,7 @@ function StarPlayers({ quiz, teams }) {
 }
 
 function TeamFinale({ quiz }) {
-  const rows = quiz.teamStandings.map((t) => ({ id: t.team_id, name: t.name, color: t.color, points: t.points }))
+  const rows = quiz.teamStandings.map((t) => ({ id: t.team_id, name: t.name, color: t.color, symbol: t.symbol, points: t.points }))
   const top = quiz.teamStandings[0]
   const tie = top && quiz.teamStandings.filter((t) => t.rank === 1).length > 1
   return (
@@ -901,7 +902,7 @@ function TeamFinale({ quiz }) {
             "It's a tie at the top!"
           ) : (
             <>
-              <span style={{ color: top.color }}>{top.name}</span> win the quiz
+              <span style={{ color: top.color }}><TeamSymbol team={top} />{top.name}</span> win the quiz
             </>
           )}
         </motion.h1>
@@ -1018,7 +1019,7 @@ function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
 function TeamStandings({ teams }) {
   const rows = [...teams]
     .sort((a, b) => b.totalPoints - a.totalPoints || String(a.name).localeCompare(String(b.name)))
-    .map((t) => ({ id: t.id, name: t.name, color: t.color, points: t.totalPoints }))
+    .map((t) => ({ id: t.id, name: t.name, color: t.color, symbol: t.symbol, points: t.totalPoints }))
   const podium = teamPodiumEntries(teams)
   return (
     <div className="tv-board tv-board-teams">

@@ -12,6 +12,7 @@ import MyQR from './MyQR'
 import Profile from './Profile'
 import AdminPanel from './AdminPanel'
 import GameLock, { PreGameLock } from './GameLock'
+import TeamToast from './TeamToast'
 import { preGamePhase, useNextGameClock } from '../useNextGameClock'
 import Quiz from './Quiz'
 import QuizEditor from './QuizEditor'
@@ -114,9 +115,12 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   const preIdle = game.available && game.status === 'idle' && !isAdmin && !!game.nextGame
   const preLeft = useNextGameClock(game.nextGameAt, game.serverOffsetMs, preIdle)
   const prePhase = preIdle ? preGamePhase(preLeft) : null
+  // "You're on Team X" when an admin puts this guest into a team, on every screen
+  const teamToast = <TeamToast playerId={playerId} team={teamsState.myTeam} loaded={teamsState.loaded} />
   if (prePhase) {
     return (
       <div className="shell">
+        {teamToast}
         <PreGameLock phase={prePhase} left={preLeft} title={game.nextGame?.title} />
       </div>
     )
@@ -126,6 +130,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   if (game.available && game.status !== 'idle' && !isAdmin) {
     return (
       <div className="shell">
+        {teamToast}
         <GameLock game={game} quiz={quiz} players={players} teams={teamsState.teams} playerId={playerId} />
       </div>
     )
@@ -135,6 +140,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
 
   return (
     <div className={`shell ${showQuizBanner ? 'has-quiz-banner' : ''}`}>
+      {teamToast}
       {/* Top Header - Pure writing branding */}
       <header className="topbar">
         <div className="topbar-in">

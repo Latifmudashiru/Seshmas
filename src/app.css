@@ -4537,3 +4537,161 @@
 .lobby-flyer-hint { font-size: 11px; }
 .lobby-flyer img { width: 200px; }
 .lobby-flyer img { width: 220px; }
+
+.onboard-team-symbol {
+  font-size: 84px;
+  line-height: 1;
+  margin-bottom: 6px;
+  text-align: center;
+}
+.onboard-team-symbol .team-symbol {
+  margin: 0;
+  box-shadow: 0 0 22px currentColor, 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+/* big team badges: Guests team cards and the profile's Tournament Alliance card */
+.team-symbol.team-symbol-lg,
+.team-symbol.team-symbol-xl {
+  margin: 0;
+  vertical-align: middle;
+  box-shadow: 0 0 0 2px currentColor, 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.team-symbol.team-symbol-lg {
+  width: 58px;
+  height: 58px;
+}
+.team-symbol.team-symbol-xl {
+  width: 76px;
+  height: 76px;
+}
+.team-card-ident {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* My QR pass: ALLIANCE badge, big and on its own line between the label and the team name */
+.team-symbol.vip-alliance-badge {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 8px auto 6px;
+  box-shadow: 0 0 0 2px currentColor, 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+/* My QR pass: SeshMas logo top left with the title beside it; the guest's photo sits in the ROLE box */
+.vip-pass-header.vip-pass-header-logo {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.vip-pass-logo {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(221, 168, 58, 0.55), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.vip-role-avatar {
+  display: flex;
+  justify-content: center;
+  margin: 8px auto 6px;
+}
+.vip-role-avatar > * {
+  box-shadow: 0 0 0 2px var(--gold), 0 4px 14px rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
+}
+
+/* "You're on a team" pop-up: slides down from the top, 10 s, swipe up or × to close */
+.team-toast {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  z-index: 9999;
+  width: min(420px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 44px 18px 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(30, 8, 10, 0.97), rgba(14, 4, 6, 0.97));
+  border: 1px solid var(--team);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 28px color-mix(in srgb, var(--team) 35%, transparent);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.team-symbol.team-toast-badge {
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  box-shadow: 0 0 0 2px currentColor, 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.team-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.team-toast-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+}
+.team-toast-name {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--team);
+  overflow-wrap: anywhere;
+}
+.team-toast-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-toast-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* 10 s countdown bar along the bottom */
+.team-toast-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--team);
+  transform-origin: left;
+  animation: team-toast-timer 10s linear forwards;
+}
+@keyframes team-toast-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+/* little handle hinting it can be swiped up */
+.team-toast-grip {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 34px;
+  height: 4px;
+  margin-left: -17px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}

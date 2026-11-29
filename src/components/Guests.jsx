@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
@@ -99,6 +100,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
               <span className="team-color-dot" style={{ backgroundColor: myTeam.color }} />
               <strong className="my-team-pill-name" style={{ color: myTeam.color }}>
+                <TeamSymbol team={myTeam} />
                 {myTeam.name}
               </strong>
               <span className="my-team-pill-members">
@@ -159,61 +161,25 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                   style={{ borderLeftColor: team.color }}
                 >
                   <div className="team-card-head-row">
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className="team-color-dot" style={{ backgroundColor: team.color }} />
-                        <h3 className="team-title-text" style={{ color: team.color }}>
-                          {team.name}
-                        </h3>
-                        {isMy && (
-                          <span className="team-my-badge">
-                            <IconCheck size={11} /> YOU
-                          </span>
-                        )}
+                    <div className="team-card-ident">
+                      <TeamSymbol team={team} className="team-symbol-lg" ring />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <h3 className="team-title-text" style={{ color: team.color }}>
+                            {team.name}
+                          </h3>
+                          {isMy && (
+                            <span className="team-my-badge">
+                              <IconCheck size={11} /> YOU
+                            </span>
+                          )}
+                        </div>
+                        <span className="team-meta-desc">
+                          {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}{isAdmin ? ` · ${team.totalPoints} points` : ''}
+                        </span>
                       </div>
-                      <span className="team-meta-desc">
-                        {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}{isAdmin ? ` · ${team.totalPoints} points` : ''}
-                      </span>
                     </div>
 
-                    {isMy && (
-                      <div className="team-action-col">
-                        <span className="team-status-joined">YOUR TEAM</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Dedicated Drinker notice */}
-                  {team.drinkers?.length > 0 && (
-                    <div className="team-drinker-strip">
-                      <IconShot size={12} />
-                      <span>Dedicated Drinkers: <strong>{team.drinkerNames}</strong></span>
-                    </div>
-                  )}
-
-                  {/* Member Pfps Preview Bar */}
-                  <div className="team-pfps-preview-row">
-                    <span className="pfps-label">ROSTER PFPS:</span>
-                    <div className="pfps-avatars-stack">
-                      {team.members.length === 0 ? (
-                        <span className="no-members-pill">No members yet</span>
-                      ) : (
-                        team.members.map((m) => (
-                          <div
-                            key={m.id}
-                            className="pfp-thumb-wrap"
-                            title={m.name}
-                            aria-label={m.name}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => onOpenProfile(m.id)}
-                            onKeyDown={onKey(() => onOpenProfile(m.id))}
-                          >
-                            <Avatar player={m} size={32} />
-                          </div>
-                        ))
-                      )}
-                    </div>
                     <button
                       type="button"
                       className="btn-peek-toggle"
@@ -223,6 +189,14 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                       {isExpanded ? 'Hide ▲' : 'Peek ▼'}
                     </button>
                   </div>
+
+                  {/* Dedicated Drinker notice */}
+                  {team.drinkers?.length > 0 && (
+                    <div className="team-drinker-strip">
+                      <IconShot size={12} />
+                      <span>Dedicated Drinkers: <strong>{team.drinkerNames}</strong></span>
+                    </div>
+                  )}
 
                   {/* Expanded Peeking Roster */}
                   <AnimatePresence>
@@ -343,6 +317,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                             }}
                           >
                             <span className="pill-dot" style={{ backgroundColor: team.color }} />
+                            <TeamSymbol team={team} />
                             {team.name}
                           </span>
                         ) : (

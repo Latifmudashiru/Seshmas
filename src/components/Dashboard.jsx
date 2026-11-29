@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { motion } from 'framer-motion'
 import { IconTeams, IconGuests, IconQR, IconShot, IconTrophy } from './Icons'
 
@@ -34,6 +35,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
           <div className="live-status-item">
             <span className="live-status-lbl">YOUR ALLIANCE</span>
             <strong className="live-status-val" style={{ color: myTeam?.color || 'var(--text-primary)' }}>
+              <TeamSymbol team={myTeam} />
               {myTeam?.name || 'No Team Yet'}
             </strong>
           </div>
@@ -90,6 +92,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               <div>
                 <span className="my-team-pill" style={{ color: myTeam.color }}>YOUR TEAM</span>
                 <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', color: myTeam.color, marginTop: 4 }}>
+                  <TeamSymbol team={myTeam} />
                   {myTeam.name}
                 </h3>
               </div>

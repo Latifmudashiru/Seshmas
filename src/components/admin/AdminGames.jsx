@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import TeamSymbol from '../TeamSymbol'
 import { Reorder, useDragControls } from 'framer-motion'
 import { COUNTDOWN_MAX_S, COUNTDOWN_MIN_S, clampCountdown } from '../../gameLogic'
 import Avatar from '../Avatar'
@@ -468,6 +469,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
                 style={{ '--team': t.color || '#DDA83A' }}
                 onClick={() => setWinnerId(t.id)}
               >
+                <TeamSymbol team={t} />
                 {t.name}
               </button>
             ))}

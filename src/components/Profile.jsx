@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
@@ -123,8 +124,8 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
 
               {playerTeam ? (
                 <div className="profile-team-info">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="team-color-dot" style={{ backgroundColor: playerTeam.color }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <TeamSymbol team={playerTeam} className="team-symbol-xl" ring />
                     <div>
                       <h3 className="profile-team-name" style={{ color: playerTeam.color, fontFamily: 'var(--font-heading)' }}>
                         {playerTeam.name}

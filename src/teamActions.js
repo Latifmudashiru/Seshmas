@@ -3,17 +3,33 @@
 
 const msg = (e) => (e ? e.message || String(e) : null)
 
-// Small preset palette the admin picks from (all readable on the dark background).
-export const TEAM_COLORS = [
-  '#DDA83A', // gold
-  '#E63946', // red
-  '#2ED573', // green
-  '#3B82F6', // blue
-  '#A855F7', // purple
-  '#F97316', // orange
-  '#14B8A6', // teal
-  '#EC4899', // pink
-]
+// The team badges (public/teams/<key>.webp), each with the ONE colour that matches its artwork.
+// A team's colour always comes from its badge, so a red gift is never on an orange team.
+export const TEAM_SYMBOL_COLORS = {
+  crown: '#DDA83A', // gold
+  gift: '#E63946', // red
+  tree: '#2ED573', // green
+  snowflake: '#3B82F6', // blue
+  reindeer: '#C8956A', // warm tan
+  candle: '#F97316', // orange
+  bell: '#14B8A6', // teal
+  bauble: '#EC4899', // pink
+}
+export const TEAM_SYMBOLS = Object.keys(TEAM_SYMBOL_COLORS)
+export const TEAM_COLORS = Object.values(TEAM_SYMBOL_COLORS)
+
+// One badge (and so one colour) per team: at most this many teams.
+export const MAX_TEAMS = TEAM_SYMBOLS.length
+
+export const symbolColor = (symbol) => TEAM_SYMBOL_COLORS[symbol] || null
+
+// A random badge no team in `teams` uses, or null when every badge is taken. Set once when the
+// team is created and kept when it is edited.
+export function randomSymbol(teams = []) {
+  const taken = new Set((teams || []).map((t) => t.symbol).filter(Boolean))
+  const free = TEAM_SYMBOLS.filter((s) => !taken.has(s))
+  return free.length ? free[Math.floor(Math.random() * free.length)] : null
+}
 
 export const TEAM_NAME_MAX = 40
 export const TEAM_TAGLINE_MAX = 80
@@ -28,26 +44,34 @@ export function validateTeam(input) {
   return null
 }
 
+// name + tagline only: the badge and its colour are fixed when the team is created
 const clean = (input) => ({
   name: String(input.name).trim(),
-  color: TEAM_COLORS.includes(input.color) ? input.color : TEAM_COLORS[0],
   tagline: String(input.tagline ?? '').trim() || null,
 })
 
-const dupMsg = (error) => (error?.code === '23505' ? 'A team with that name already exists.' : msg(error))
+const dupMsg = (error) => {
+  if (error?.code !== '23505') return msg(error)
+  const m = String(error.message || '')
+  if (m.includes('teams_color_unique') || m.includes('teams_symbol_unique')) return 'Another team just took that badge. Try again.'
+  return 'A team with that name already exists.'
+}
 
-export async function createTeam(client, input) {
+export async function createTeam(client, input, teams = null) {
   try {
     const bad = validateTeam(input)
     if (bad) return { error: bad }
-    const { error } = await client.from('teams').insert(clean(input))
+    if (teams && teams.length >= MAX_TEAMS) return { error: `There can be at most ${MAX_TEAMS} teams (one per badge).` }
+    const symbol = TEAM_SYMBOLS.includes(input.symbol) ? input.symbol : randomSymbol(teams || [])
+    if (!symbol) return { error: `All ${TEAM_SYMBOLS.length} team badges are taken.` }
+    const { error } = await client.from('teams').insert({ ...clean(input), symbol, color: symbolColor(symbol) })
     return { error: dupMsg(error) }
   } catch (e) {
     return { error: msg(e) }
   }
 }
 
-export async function updateTeam(client, id, input) {
+export async function updateTeam(client, id, input, teams = null) {
   try {
     const bad = validateTeam(input)
     if (bad) return { error: bad }

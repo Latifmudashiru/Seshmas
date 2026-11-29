@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import TeamSymbol from '../TeamSymbol'
 import { supabase } from '../../supabase'
 import { clearRounds, resetScores } from '../../gameActions'
 import { useRounds } from '../../useRounds'
@@ -61,7 +62,7 @@ export default function AdminScores({ teamsState, players, notify }) {
               >
                 <span className="team-rank-place">{place}</span>
                 <span className="team-rank-text">
-                  <strong className="team-rank-name">{t.name}</strong>
+                  <strong className="team-rank-name"><TeamSymbol team={t} />{t.name}</strong>
                   <span className="team-rank-sub">
                     {t.memberCount} {t.memberCount === 1 ? 'member' : 'members'}
                   </span>

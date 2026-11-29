@@ -1,4 +1,5 @@
 import Avatar from './Avatar'
+import TeamSymbol from './TeamSymbol'
 
 const PLACES = ['gold', 'silver', 'bronze']
 
@@ -74,6 +75,7 @@ export default function Podium({ entries, showValues = false, onSelect, variant 
               <Avatar player={e.player || { id: e.id, name: e.name }} size={i === 0 ? 64 : 52} />
             )}
             <strong className="pod-name" style={variant === 'team' ? { color: e.color, fontFamily: 'var(--font-heading)' } : undefined}>
+              {variant === 'team' && <TeamSymbol team={e} />}
               {e.name}
             </strong>
           </>

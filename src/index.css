@@ -418,3 +418,17 @@ body::-webkit-scrollbar,
 @media (prefers-reduced-motion: reduce) {
   .avatar.avatar-loading { animation: none; }
 }
+
+/* team group symbol before a team name */
+.team-symbol {
+  display: inline-block;
+  flex: none;
+  width: 1.8em;
+  height: 1.8em;
+  margin-right: 0.45em;
+  vertical-align: -0.55em;
+  border-radius: 50%;
+  object-fit: contain;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  user-select: none;
+}

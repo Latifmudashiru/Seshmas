@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../supabase'
-import { TEAM_COLORS, TEAM_NAME_MAX, TEAM_TAGLINE_MAX, createTeam, deleteTeam, movePlayer, updateTeam } from '../../teamActions'
+import { MAX_TEAMS, TEAM_NAME_MAX, TEAM_TAGLINE_MAX, createTeam, deleteTeam, movePlayer, randomSymbol, updateTeam } from '../../teamActions'
+import TeamSymbol from '../TeamSymbol'
 import Avatar from '../Avatar'
 import DrinkerPanel from './DrinkerPanel'
 
@@ -35,23 +36,6 @@ function TeamForm({ initial, onSave, onCancel, submitLabel }) {
           required
         />
       </label>
-      <div className="admin-field">
-        <span>Color</span>
-        <div className="admin-swatches" role="radiogroup" aria-label="Team color">
-          {TEAM_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={draft.color === c}
-              aria-label={c}
-              className={`admin-swatch ${draft.color === c ? 'is-picked' : ''}`}
-              style={{ backgroundColor: c }}
-              onClick={() => setDraft({ ...draft, color: c })}
-            />
-          ))}
-        </div>
-      </div>
       <label className="admin-field">
         <span>Tagline (optional)</span>
         <input
@@ -97,10 +81,10 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
   } = teamsState || {}
   const k = unassigned.length
 
-  const nextColor = () => TEAM_COLORS.find((c) => !teams.some((t) => t.color === c)) || TEAM_COLORS[teams.length % TEAM_COLORS.length]
 
   async function create(draft) {
-    const res = await createTeam(supabase, draft)
+    // the badge (and its colour) is drawn at random when the team is created, one no other team has
+    const res = await createTeam(supabase, { ...draft, symbol: randomSymbol(teams) }, teams)
     if (!res.error) {
       setAdding(false)
       notify(`${draft.name.trim()} created`)
@@ -109,7 +93,7 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
   }
 
   async function save(id, draft) {
-    const res = await updateTeam(supabase, id, draft)
+    const res = await updateTeam(supabase, id, draft, teams)
     if (!res.error) {
       setEditingId(null)
       notify('Team saved')
@@ -188,7 +172,7 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
               {editingId === t.id ? (
                 <div className="admin-team-edit">
                   <TeamForm
-                    initial={{ name: t.name, color: t.color || TEAM_COLORS[0], tagline: t.tagline || '' }}
+                    initial={{ name: t.name, tagline: t.tagline || '' }}
                     onSave={(draft) => save(t.id, draft)}
                     onCancel={() => setEditingId(null)}
                     submitLabel="Save team"
@@ -196,7 +180,9 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
                 </div>
               ) : (
                 <>
-                  <span className="team-color-dot" style={{ backgroundColor: t.color }} />
+                  <span className="team-symbol-badge" style={{ borderColor: t.color, color: t.color }}>
+                    <TeamSymbol team={t} />
+                  </span>
                   <div className="team-compact-text">
                     <strong className="team-compact-name" style={{ color: t.color }}>
                       {t.name}
@@ -222,14 +208,19 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
 
         {adding ? (
           <TeamForm
-            initial={{ name: '', color: nextColor(), tagline: '' }}
+            initial={{ name: '', tagline: '' }}
             onSave={create}
             onCancel={() => setAdding(false)}
             submitLabel="Create team"
           />
         ) : (
-          <button type="button" className="btn-luxury-outline host-btn-block" onClick={() => setAdding(true)}>
-            Create a team
+          <button
+            type="button"
+            className="btn-luxury-outline host-btn-block"
+            onClick={() => setAdding(true)}
+            disabled={teams.length >= MAX_TEAMS}
+          >
+            {teams.length >= MAX_TEAMS ? `Max ${MAX_TEAMS} teams reached` : 'Create a team'}
           </button>
         )}
       </div>
@@ -253,42 +244,27 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
         </button>
         {!teamsReady && <p className="host-note">Create some teams first, then shuffle everyone into them.</p>}
 
-        {teamsReady && (
-          <>
-            <div className="host-subhead">Unassigned ({k})</div>
-            {k > 0 ? (
-              <>
-                <ul className="host-person-list">
-                  {unassigned.map((p) => (
-                    <li key={p.id}>
-                      <button type="button" className="host-person-row" onClick={() => onOpenProfile?.(p.id)}>
-                        <Avatar player={p} size={34} />
-                        <span className="host-person-name">{p.name}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="btn-luxury-outline host-btn-block"
-                  onClick={handleAssign}
-                  disabled={busy !== null}
-                >
-                  {busy === 'assign' ? 'Adding...' : `Add unassigned players (${k})`}
-                </button>
-              </>
-            ) : (
-              <p className="host-note">{playerCount === 0 ? 'Nobody has joined yet.' : 'Everyone is on a team.'}</p>
-            )}
-          </>
-        )}
+        {/* the guests themselves are listed in "Edit guests in teams" below, so only the action here */}
+        {teamsReady &&
+          (k > 0 ? (
+            <button
+              type="button"
+              className="btn-luxury-outline host-btn-block"
+              onClick={handleAssign}
+              disabled={busy !== null}
+            >
+              {busy === 'assign' ? 'Adding...' : `Add unassigned players (${k})`}
+            </button>
+          ) : (
+            <p className="host-note">{playerCount === 0 ? 'Nobody has joined yet.' : 'Everyone is on a team.'}</p>
+          ))}
       </div>
 
-      {/* Move a guest by hand */}
+      {/* Edit guests in teams: move anyone by hand */}
       {teamsReady && players.length > 0 && (
         <div className="host-card luxury-card">
           <div className="section-title-row">
-            <h2 className="dash-section-title">Move a guest</h2>
+            <h2 className="dash-section-title">Edit guests in teams</h2>
           </div>
           <div className="admin-search">
             <input

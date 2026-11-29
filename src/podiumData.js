@@ -30,6 +30,7 @@ export function teamPodiumEntries(teams) {
     id: t.id,
     name: t.name,
     color: t.color,
+    symbol: t.symbol,
     value: t.totalPoints,
     rank: ranks[i],
   }))

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import TeamSymbol from './TeamSymbol'
 import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from './Avatar'
 import { IconShot, IconCheck, IconTrophy } from './Icons'
@@ -111,6 +112,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span className="team-color-dot" style={{ backgroundColor: team.color }} />
                       <h3 className="team-option-name" style={{ color: team.color }}>
+                        <TeamSymbol team={team} />
                         {team.name}
                       </h3>
                       {isMyTeam && (
