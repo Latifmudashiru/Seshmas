@@ -97,9 +97,13 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     }
   }
 
-  function setTab(tab) {
+  // team whose roster the Guests tab should open on (from "View team roster" on the Party tab)
+  const [rosterFocus, setRosterFocus] = useState(null)
+
+  function setTab(tab, opts = {}) {
     // If navigation targets 'teams', route smoothly to 'guests' tab
     const targetTab = tab === 'teams' ? 'guests' : tab
+    setRosterFocus(opts.openTeamId || null)
     const next = { tab: targetTab, stack: [] }
     window.history.replaceState({ view: next, depth: depthNow() }, '')
     setView(next)
@@ -200,10 +204,12 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
         )}
         {(view.tab === 'guests' || view.tab === 'teams') && (
           <Guests
+            key={rosterFocus || 'guests'}
             playerId={playerId}
             onOpenProfile={openProfile}
             teamsState={teamsState}
             isAdmin={isAdmin}
+            focusTeamId={rosterFocus}
           />
         )}
         {view.tab === 'board' && <Leaderboard game={game} teamsState={teamsState} isAdmin={isAdmin} onOpenAdmin={openAdmin} />}

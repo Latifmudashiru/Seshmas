@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IconCheck } from '../Icons'
 import { supabase } from '../../supabase'
 import { MAX_TEAMS, TEAM_NAME_MAX, TEAM_TAGLINE_MAX, createTeam, deleteTeam, movePlayer, randomSymbol, updateTeam } from '../../teamActions'
 import TeamSymbol from '../TeamSymbol'
@@ -244,19 +245,30 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
         </button>
         {!teamsReady && <p className="host-note">Create some teams first, then shuffle everyone into them.</p>}
 
-        {/* the guests themselves are listed in "Edit guests in teams" below, so only the action here */}
+        {/* the guests themselves are listed in "Edit guests in teams" below, so only status + action here */}
         {teamsReady &&
-          (k > 0 ? (
-            <button
-              type="button"
-              className="btn-luxury-outline host-btn-block"
-              onClick={handleAssign}
-              disabled={busy !== null}
-            >
-              {busy === 'assign' ? 'Adding...' : `Add unassigned players (${k})`}
-            </button>
+          (playerCount === 0 ? (
+            <p className="host-note">Nobody has joined yet.</p>
+          ) : k > 0 ? (
+            <>
+              <p className="assign-status is-warn" role="status">
+                <span className="assign-status-icon" aria-hidden="true">!</span>
+                {k} {k === 1 ? 'guest isn’t' : 'guests aren’t'} on a team yet
+              </p>
+              <button
+                type="button"
+                className="btn-luxury-outline host-btn-block"
+                onClick={handleAssign}
+                disabled={busy !== null}
+              >
+                {busy === 'assign' ? 'Assigning...' : `Assign new guests to a team (${k})`}
+              </button>
+            </>
           ) : (
-            <p className="host-note">{playerCount === 0 ? 'Nobody has joined yet.' : 'Everyone is on a team.'}</p>
+            <p className="assign-status is-ok" role="status">
+              <IconCheck size={14} />
+              Everyone is on a team
+            </p>
           ))}
       </div>
 

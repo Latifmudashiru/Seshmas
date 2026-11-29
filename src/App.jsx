@@ -9,7 +9,7 @@ import DemoBanner from './components/DemoBanner'
 import FestiveAtmosphere from './components/FestiveAtmosphere'
 import Profile from './components/Profile'
 import TvDisplay from './components/TvDisplay'
-import { loadSession, saveSession, clearSession, clearJoinDraft } from './session'
+import { loadSession, saveSession, clearSession, clearJoinDraft, saveJoinDraft } from './session'
 
 // /?tv is the big-screen display: no login, no party code, read-only.
 const isTvMode = () => new URLSearchParams(window.location.search).has('tv')
@@ -95,6 +95,8 @@ function Main() {
 
   function leave() {
     clearSession()
+    // they already got in with the party code: sign-out lands on "log in / sign up", not the code page
+    saveJoinDraft({ step: 'choice', partyCodeInput: 'SESHMAS' })
     setPlayerId(null)
     setJoining(false)
     setDeepLink(null)

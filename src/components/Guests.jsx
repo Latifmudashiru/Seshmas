@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import TeamSymbol from './TeamSymbol'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayers } from '../usePlayers'
@@ -25,15 +25,24 @@ function joinedAgo(isoString) {
   return `Joined ${new Date(isoString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
 }
 
-export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = false }) {
+export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = false, focusTeamId = null }) {
   const { players: guests } = usePlayers()
   const { teams = [], myTeam, me } = teamsState || {}
 
   const [q, setQ] = useState('')
-  const [sectionTab, setSectionTab] = useState('all') // 'all' | 'teams'
+  const [sectionTab, setSectionTab] = useState(focusTeamId ? 'teams' : 'all') // 'all' | 'teams'
   const [showTeamModal, setShowTeamModal] = useState(false)
   const [modalFocusTeamId, setModalFocusTeamId] = useState(null)
-  const [expandedTeamId, setExpandedTeamId] = useState(null)
+  const [expandedTeamId, setExpandedTeamId] = useState(focusTeamId)
+
+  // opened from "View team roster": bring that team's card into view once it has rendered
+  useEffect(() => {
+    if (!focusTeamId) return undefined
+    const t = setTimeout(() => {
+      document.getElementById(`team-card-${focusTeamId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 120)
+    return () => clearTimeout(t)
+  }, [focusTeamId])
 
   // Map player ID to their enriched team
   const playerTeamMap = {}
@@ -51,9 +60,10 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
       (team?.name && team.name.toLowerCase().includes(q.trim().toLowerCase()))
     return matchesQuery
   }).sort((a, b) => {
+    // you first, then newest arrivals at the top
     if (a.id === playerId) return -1
     if (b.id === playerId) return 1
-    return a.name.localeCompare(b.name)
+    return String(b.created_at || '').localeCompare(String(a.created_at || '')) || a.name.localeCompare(b.name)
   })
 
   const openTeamPeek = (teamId = null) => {
@@ -157,6 +167,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
               return (
                 <div
                   key={team.id}
+                  id={`team-card-${team.id}`}
                   className={`team-card-unified luxury-card ${isMy ? 'is-my-team' : ''}`}
                   style={{ borderLeftColor: team.color }}
                 >

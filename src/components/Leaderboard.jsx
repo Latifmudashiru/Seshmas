@@ -38,6 +38,42 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
         )}
       </div>
 
+      {/* Games list (view only) */}
+      <div className="games-timeline-container">
+        {/* admins get the whole line-up under a heading; guests just get the one Up next card */}
+        {isAdmin && (
+          <div className="timeline-intro luxury-card">
+            <span className="brand-presents-text">GALA ITINERARY</span>
+            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', color: 'var(--gold-light)' }}>
+              Games tonight
+            </h3>
+          </div>
+        )}
+
+        {shownGames.length === 0 ? (
+          <p className="muted center games-empty">
+            {isAdmin || activeGames.length === 0
+              ? 'The admins haven’t announced any games yet.'
+              : 'That’s every game for tonight. Keep the party going!'}
+          </p>
+        ) : (
+          <div className="timeline-cards-list">
+            {shownGames.map((g, i) => {
+              const isCurrent = currentId === g.id
+              return (
+                <div key={g.id} className={`timeline-game-card luxury-card ${isCurrent ? 'live-border' : ''}`}>
+                  <div className="game-card-top-row">
+                    <span className="game-round-pill">{isAdmin ? `GAME ${String(i + 1).padStart(2, '0')}` : 'UP NEXT'}</span>
+                    {isCurrent && <span className="game-status-pill live">LIVE NOW</span>}
+                  </div>
+                  <h3 className="game-card-title">{g.title}</h3>
+                  {g.description && <p className="game-card-type">{g.description}</p>}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
       {/* Team points: everyone can see the standings (ties share a place) */}
       {sortedTeams.length > 0 && (
         <div className="team-standings-card luxury-card">
@@ -72,43 +108,6 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
           </div>
         </div>
       )}
-
-      {/* Games list (view only) */}
-      <div className="games-timeline-container">
-        <div className="timeline-intro luxury-card">
-          <span className="brand-presents-text">{isAdmin ? 'GALA ITINERARY' : 'COMING UP'}</span>
-          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', color: 'var(--gold-light)' }}>
-            {isAdmin ? 'Games tonight' : 'Next game'}
-          </h3>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: 4 }}>
-            Teams compete across the evening. The losing team draws the forfeit.
-          </p>
-        </div>
-
-        {shownGames.length === 0 ? (
-          <p className="muted center games-empty">
-            {isAdmin || activeGames.length === 0
-              ? 'The admins haven’t announced any games yet.'
-              : 'That’s every game for tonight. Keep the party going!'}
-          </p>
-        ) : (
-          <div className="timeline-cards-list">
-            {shownGames.map((g, i) => {
-              const isCurrent = currentId === g.id
-              return (
-                <div key={g.id} className={`timeline-game-card luxury-card ${isCurrent ? 'live-border' : ''}`}>
-                  <div className="game-card-top-row">
-                    <span className="game-round-pill">{isAdmin ? `GAME ${String(i + 1).padStart(2, '0')}` : 'UP NEXT'}</span>
-                    {isCurrent && <span className="game-status-pill live">LIVE NOW</span>}
-                  </div>
-                  <h3 className="game-card-title">{g.title}</h3>
-                  {g.description && <p className="game-card-type">{g.description}</p>}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
     </section>
   )
 }

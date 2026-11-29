@@ -118,7 +118,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               <button
                 type="button"
                 className="btn-luxury-outline"
-                onClick={() => onNavigate('teams')}
+                onClick={() => onNavigate('teams', { openTeamId: myTeam.id })}
                 style={{ width: '100%' }}
               >
                 View Team Roster ({myTeam.memberCount})

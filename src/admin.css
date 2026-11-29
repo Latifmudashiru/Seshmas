@@ -1526,3 +1526,40 @@
   margin: 0;
   vertical-align: 0;
 }
+
+/* Assign guests card: one status line under Shuffle */
+.assign-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.assign-status.is-ok {
+  color: #2ed573;
+}
+.assign-status.is-ok svg {
+  flex: none;
+  padding: 3px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: rgba(46, 213, 115, 0.16);
+}
+.assign-status.is-warn {
+  color: #ffb066;
+}
+.assign-status-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 140, 60, 0.18);
+  font-size: 12px;
+  font-weight: 900;
+}
+.assign-status + .host-btn-block {
+  margin-top: 10px;
+}
