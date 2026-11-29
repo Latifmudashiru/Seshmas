@@ -258,6 +258,15 @@ function NextUp({ game, notify }) {
   const currentId = game.status !== 'idle' ? game.state?.game_id : null
   const choices = activeGames.filter((g) => !played.has(g.id) && g.id !== currentId)
   const [saving, setSaving] = useState(null)
+  const [secs, setSecs] = useState(String(game.countdownS))
+  const upNext = choices.find((g) => g.id === nextGame?.id) || null
+
+  async function startNow() {
+    if (!upNext) return
+    const res = await actions.start(upNext, clampCountdown(secs))
+    if (res?.error) notify(res.error, true)
+    else if (res && !res.applied && !res.skipped) notify('Someone else just changed the round. Try again.', true)
+  }
 
   async function choose(g) {
     if (saving || g.id === nextGame?.id) return
@@ -271,7 +280,7 @@ function NextUp({ game, notify }) {
   return (
     <div className="host-card luxury-card">
       <div className="section-title-row">
-        <h2 className="dash-section-title">Up next for guests</h2>
+        <h2 className="dash-section-title">Next game</h2>
       </div>
       <NextTime game={game} notify={notify} />
       {choices.length === 0 ? (
@@ -280,7 +289,9 @@ function NextUp({ game, notify }) {
         </p>
       ) : (
         <>
-          <p className="host-note">Guests only see this one game coming up. Tap a game to make it next.</p>
+          <p className="host-note">
+            Tap a game to make it next. Guests see it coming up, and it starts by itself at the time above.
+          </p>
           <div className="admin-pick-list" role="radiogroup" aria-label="Up next game">
             {choices.map((g) => (
               <button
@@ -300,6 +311,29 @@ function NextUp({ game, notify }) {
               </button>
             ))}
           </div>
+          {upNext && (
+            <div className="next-start-now">
+              <label className="admin-field">
+                <span>
+                  Or start it now · countdown ({COUNTDOWN_MIN_S}-{COUNTDOWN_MAX_S} s)
+                </span>
+                <input
+                  className="admin-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={COUNTDOWN_MIN_S}
+                  max={COUNTDOWN_MAX_S}
+                  value={secs}
+                  onChange={(e) => setSecs(e.target.value)}
+                  onBlur={() => setSecs(String(clampCountdown(secs)))}
+                />
+              </label>
+              <button type="button" className="btn-luxury-gold" onClick={startNow} disabled={busy || !!saving}>
+                {busy ? 'Starting...' : `Start ${upNext.title} now`}
+              </button>
+              {upNext.kind === 'quiz' && <p className="host-note">The Sesh Quiz starts by itself when the countdown hits 0.</p>}
+            </div>
+          )}
         </>
       )}
     </div>
@@ -373,73 +407,6 @@ function NextTime({ game, notify }) {
         <button type="button" className="link danger" disabled={saving} onClick={() => save(null, 'Next game time cleared')}>
           Clear time
         </button>
-      )}
-    </div>
-  )
-}
-
-// ---------- idle: pick a game + countdown ----------
-
-function StartRound({ game, notify }) {
-  const { activeGames, countdownS, actions, busy } = game
-  const [pickedId, setPickedId] = useState(null)
-  const [secs, setSecs] = useState(String(countdownS))
-  const picked = activeGames.find((g) => g.id === pickedId) || game.nextGame || activeGames[0] || null
-
-  async function start() {
-    if (!picked) return
-    const res = await actions.start(picked, clampCountdown(secs))
-    if (res?.error) notify(res.error, true)
-    else if (res && !res.applied && !res.skipped) notify('Someone else just changed the round. Try again.', true)
-  }
-
-  return (
-    <div className="host-card luxury-card">
-      <div className="section-title-row">
-        <h2 className="dash-section-title">Start a game</h2>
-      </div>
-      {activeGames.length === 0 ? (
-        <p className="host-note">No games yet. Add one in the list below.</p>
-      ) : (
-        <>
-          <div className="admin-pick-list" role="radiogroup" aria-label="Game to start">
-            {activeGames.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                role="radio"
-                aria-checked={picked?.id === g.id}
-                className={`admin-pick ${picked?.id === g.id ? 'is-picked' : ''}`}
-                onClick={() => setPickedId(g.id)}
-              >
-                <strong>{g.title}</strong>
-                <span>{g.description || KIND_LABEL[g.kind]}</span>
-              </button>
-            ))}
-          </div>
-          <label className="admin-field">
-            <span>
-              Countdown ({COUNTDOWN_MIN_S}-{COUNTDOWN_MAX_S} seconds)
-            </span>
-            <input
-              className="admin-input"
-              type="number"
-              inputMode="numeric"
-              min={COUNTDOWN_MIN_S}
-              max={COUNTDOWN_MAX_S}
-              value={secs}
-              onChange={(e) => setSecs(e.target.value)}
-              onBlur={() => setSecs(String(clampCountdown(secs)))}
-            />
-          </label>
-          <p className="host-note">
-            Every guest phone locks to the game screen with a synced countdown.
-            {picked?.kind === 'quiz' && ' The Sesh Quiz starts by itself when it hits 0.'}
-          </p>
-          <button type="button" className="btn-luxury-gold" onClick={start} disabled={busy || !picked}>
-            {busy ? 'Starting...' : `Start ${picked ? picked.title : ''}`}
-          </button>
-        </>
       )}
     </div>
   )
@@ -829,7 +796,6 @@ export default function AdminGames({ game, quiz, teamsState, players, notify, on
       <TvStatus game={game} quiz={quiz} teams={teamsState?.teams || []} notify={notify} onCancel={toLobby} />
 
       {status === 'idle' && <NextUp game={game} notify={notify} />}
-      {status === 'idle' && <StartRound game={game} notify={notify} />}
       {status === 'live' && (
         <EndRound
           game={game}

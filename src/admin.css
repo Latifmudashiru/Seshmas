@@ -1494,3 +1494,13 @@
   font-size: 13px;
   color: #fff4e6;
 }
+
+/* Next game card: start the up-next game right away */
+.next-start-now {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
