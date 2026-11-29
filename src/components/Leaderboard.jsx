@@ -1,12 +1,8 @@
 import { STATUS_LABEL } from '../gameLogic'
 import TeamSymbol from './TeamSymbol'
-import { teamPodiumEntries } from '../podiumData'
-import Podium from './Podium'
 import { IconTrophy } from './Icons'
 
-// The Games tab: what is on right now, the team podium, and the games list from the database
-// (view only). Points are admin-only: everyone sees who is on the podium, admins also see the
-// numbers, the teams below the podium and the roster points.
+// The Games tab: what is on right now, every team's points, and the games list (view only).
 export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenAdmin }) {
   const { activeGames = [], nextGame = null, status = 'idle', available = false, title } = game || {}
   // Guests only get a peek at the next game; admins see the whole line-up.
@@ -14,12 +10,7 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
   const running = available && status !== 'idle'
   const currentId = running ? game.state?.game_id : null
   const teams = teamsState?.teams || []
-  const teamPodium = teamPodiumEntries(teams)
   const sortedTeams = [...teams].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0))
-  const restTeams = sortedTeams.slice(3)
-  // The podium is the big reveal: only once every game of the night has been played.
-  const played = new Set(game?.playedIds || [])
-  const allPlayed = activeGames.length > 0 && activeGames.every((g) => played.has(g.id)) && !running
 
   return (
     <section className="screen games-screen">
@@ -47,57 +38,37 @@ export default function Leaderboard({ game, teamsState, isAdmin = false, onOpenA
         )}
       </div>
 
-      {/* Top 3 teams, shown after the last game (everyone sees the order; only admins see the points) */}
-      {allPlayed && teams.length > 0 && teamPodium.any && (
-        <div className="timeline-game-card luxury-card">
-          <div className="game-card-top-row">
-            <span className="game-round-pill">TEAM PODIUM</span>
-          </div>
-          <Podium entries={teamPodium.entries} variant="team" showValues={isAdmin} grand />
-
-          {/* Rest of the teams (admin only: it would be a full ranking) */}
-          {isAdmin && restTeams.length > 0 && (
-            <div className="list">
-              {restTeams.map((team, idx) => (
-                <div className="rank-row" key={team.id}>
-                  <span className="rank-num">{idx + 4}</span>
-                  <div className="rank-who" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span
-                      style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: team.color, flexShrink: 0 }}
-                    />
-                    <strong style={{ color: team.color }}><TeamSymbol team={team} />{team.name}</strong>
-                  </div>
-                  <span className="score">{team.totalPoints || 0}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Full roster breakdown (admin only) */}
-      {isAdmin && sortedTeams.length > 0 && (
+      {/* Team points: everyone can see the standings (ties share a place) */}
+      {sortedTeams.length > 0 && (
         <div className="team-standings-card luxury-card">
           <div className="team-standings-head">
             <IconTrophy size={18} />
             <span className="brand-presents-text" style={{ fontSize: '11px' }}>
-              ALLIANCE ROSTER POINTS
+              TEAM POINTS
             </span>
           </div>
           <div className="team-scores-stack">
-            {sortedTeams.map((t, idx) => (
-              <div key={t.id} className="team-score-line">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span className="team-rank-digit">{idx + 1}</span>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: t.color }} />
-                  <strong style={{ color: t.color }}><TeamSymbol team={t} />{t.name}</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>({t.memberCount || 0} members)</span>
+            {sortedTeams.map((t, idx) => {
+              const pts = t.totalPoints || 0
+              const place = sortedTeams.findIndex((o) => (o.totalPoints || 0) === pts) + 1 || idx + 1
+              return (
+                <div key={t.id} className="team-score-line">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span className="team-rank-digit">{place}</span>
+                    <strong style={{ color: t.color }}>
+                      <TeamSymbol team={t} />
+                      {t.name}
+                    </strong>
+                    <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                      ({t.memberCount || 0} {t.memberCount === 1 ? 'member' : 'members'})
+                    </span>
+                  </div>
+                  <span className="team-score-pill" style={{ color: t.color, borderColor: `${t.color}55` }}>
+                    {pts} PTS
+                  </span>
                 </div>
-                <span className="team-score-pill" style={{ color: t.color, borderColor: `${t.color}55` }}>
-                  {t.totalPoints || 0} PTS
-                </span>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}

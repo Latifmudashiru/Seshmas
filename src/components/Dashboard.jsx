@@ -103,12 +103,13 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               )}
             </div>
 
-            {/* drinkers are revealed on the TV when a game starts: admins only here */}
-            {isAdmin && (
+            {/* drinkers are drawn when a game starts and revealed on the TV: never shown to guests,
+                and only to admins once they have actually been picked */}
+            {isAdmin && myTeam.drinkerNames && (
               <div className="dash-team-drinker-row">
                 <span className="drinker-icon-wrap"><IconShot size={14} /></span>
                 <span className="drinker-text">
-                  Dedicated Drinkers: <strong>{myTeam.drinkerNames || 'Unassigned'}</strong>
+                  Dedicated Drinkers: <strong>{myTeam.drinkerNames}</strong>
                 </span>
               </div>
             )}
@@ -264,9 +265,7 @@ function useNextGameLeft(game, running) {
   return at ? at - (now + offset) : null
 }
 
-const REVEAL_BEFORE_MS = 2 * 60 * 1000
-
-// Hero "GAME" slot: a countdown to the next game, and the game's name only in the last 2 minutes.
+// Hero "GAME" slot: always the same game as "Up next", with the countdown to it when a time is set.
 function HeroGameStatus({ game, running }) {
   const left = useNextGameLeft(game, running)
   const title = game?.nextGame?.title
@@ -275,18 +274,15 @@ function HeroGameStatus({ game, running }) {
   if (running) {
     label = 'NOW PLAYING'
     value = game.title || 'Game on'
-  } else if (left != null && left > REVEAL_BEFORE_MS) {
-    label = 'NEXT GAME IN'
-    value = formatLeft(left)
   } else if (left != null && left > 0) {
-    label = `STARTING IN ${formatLeft(left)}`
-    value = title || 'Next game'
-  } else if (left != null) {
+    label = `NEXT GAME IN ${formatLeft(left)}`
+    value = title || 'Coming soon'
+  } else if (left != null && title) {
     label = 'STARTING NOW'
-    value = title || 'Next game'
+    value = title
   } else {
     label = 'NEXT GAME'
-    value = 'Coming soon'
+    value = title || 'Coming soon'
   }
   return (
     <div className="live-status-item">
