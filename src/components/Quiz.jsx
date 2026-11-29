@@ -5,7 +5,7 @@ import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
 import Podium from './Podium'
 import { playerPodiumEntries } from '../podiumData'
-import { IconBack, IconCheck } from './Icons'
+import { IconBack, IconCheck, IconFlame } from './Icons'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -123,7 +123,11 @@ function OwnResult({ standing, insight, label }) {
         {move > 0 && <span className="quiz-own-move is-up"> ▲{move}</span>}
         {move < 0 && <span className="quiz-own-move is-down"> ▼{-move}</span>}
       </strong>
-      {insight?.streak >= 2 && <span className="quiz-own-streak">🔥 {insight.streak} in a row</span>}
+      {insight?.streak >= 2 && (
+        <span className="quiz-own-streak">
+          <IconFlame size={13} /> {insight.streak} in a row
+        </span>
+      )}
     </div>
   )
 }

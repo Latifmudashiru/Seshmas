@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { IconCrown } from './Icons'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export default function IntroSplash({ onComplete }) {
@@ -80,7 +81,9 @@ export default function IntroSplash({ onComplete }) {
             exit={{ opacity: 0, scale: 0.95, y: -10 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           >
-            <span className="intro-crown">👑</span>
+            <span className="intro-crown" aria-hidden="true">
+              <IconCrown size={40} />
+            </span>
             <h1 className="intro-wordmark wordmark">SeshMas</h1>
             <div className="intro-line" />
             <p className="intro-tagline">The Christmas Party Experience</p>

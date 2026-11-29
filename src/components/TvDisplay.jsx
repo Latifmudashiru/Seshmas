@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { IconFlame, IconHorse, IconSkull, IconTrendDown } from './Icons'
 import TeamSymbol from './TeamSymbol'
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
@@ -636,7 +637,10 @@ function Moment({ icon, title, rows, value, empty, color, delay, tone }) {
       transition={{ delay, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
     >
       <h3 className="qb-moment-title">
-        <span aria-hidden="true">{icon}</span> {title}
+        <span className="qb-moment-icon" aria-hidden="true">
+          {icon}
+        </span>{' '}
+        {title}
       </h3>
       {rows.length === 0 ? (
         <p className="qb-moment-empty">{empty}</p>
@@ -660,6 +664,8 @@ function QuizLeaderboard({ quiz, teams }) {
   const { insights, questionNumber, runQuestionCount } = quiz
   const color = teamColorOf(teams)
   const last = questionNumber >= runQuestionCount && runQuestionCount > 0
+  // streaks / dark horses / drops / stinkers only mean something after a few questions
+  const showMoments = insights.counted >= 3
   return (
     <div className="tv-quiz">
       <div className="tv-quiz-head">
@@ -668,7 +674,7 @@ function QuizLeaderboard({ quiz, teams }) {
           {last ? 'Final question done' : `After question ${questionNumber} of ${runQuestionCount || '?'}`}
         </span>
       </div>
-      <div className="qb">
+      <div className={`qb ${showMoments ? '' : 'is-solo'}`}>
         <ol className="qb-top">
           {insights.leaders.map((p, i) => (
             <motion.li
@@ -683,44 +689,60 @@ function QuizLeaderboard({ quiz, teams }) {
               <span className="qb-name" style={{ color: color(p) }}>
                 {p.name}
               </span>
-              {p.streak >= 2 && <span className="qb-streak">🔥 {p.streak}</span>}
+              {p.streak >= 2 && (
+                <span className="qb-streak">
+                  <IconFlame /> {p.streak}
+                </span>
+              )}
               {p.lastPoints > 0 && <span className="qb-gain">+{p.lastPoints}</span>}
               <span className="qb-pts">{p.points}</span>
             </motion.li>
           ))}
         </ol>
-        <div className="qb-side">
-          <Moment
-            icon="🔥"
-            title="On a streak"
-            rows={insights.streaks}
-            value={(p) => `${p.streak} in a row`}
-            empty="Nobody's on a run yet"
-            color={color}
-            delay={1.1}
-            tone="hot"
-          />
-          <Moment
-            icon="📉"
-            title="Just dropped"
-            rows={insights.dropped}
-            value={(p) => `▼ ${-p.move} to #${p.rank}`}
-            empty={insights.counted < 2 ? 'Ask again after the next one' : 'Nobody slipped. Yet.'}
-            color={color}
-            delay={1.35}
-            tone="down"
-          />
-          <Moment
-            icon="💀"
-            title="Absolute stinker"
-            rows={insights.stinkers}
-            value={(p) => `${p.points} pts · ${p.misses} missed`}
-            empty="Everyone's holding it together"
-            color={color}
-            delay={1.6}
-            tone="stink"
-          />
-        </div>
+        {showMoments && (
+          <div className="qb-side">
+            <Moment
+              icon={<IconFlame />}
+              title="On a streak"
+              rows={insights.streaks}
+              value={(p) => `${p.streak} in a row`}
+              empty="Nobody's on a run yet"
+              color={color}
+              delay={1.1}
+              tone="hot"
+            />
+            <Moment
+              icon={<IconHorse />}
+              title="Dark horse"
+              rows={insights.darkHorses}
+              value={(p) => `\u25B2 ${p.climb} from #${p.worstRank}`}
+              empty={insights.counted < 3 ? 'Climbing starts soon' : 'Nobody coming from the back. Yet.'}
+              color={color}
+              delay={1.25}
+              tone="horse"
+            />
+            <Moment
+              icon={<IconTrendDown />}
+              title="Just dropped"
+              rows={insights.dropped}
+              value={(p) => `▼ ${-p.move} to #${p.rank}`}
+              empty={insights.counted < 2 ? 'Ask again after the next one' : 'Nobody slipped. Yet.'}
+              color={color}
+              delay={1.35}
+              tone="down"
+            />
+            <Moment
+              icon={<IconSkull />}
+              title="Absolute stinker"
+              rows={insights.stinkers}
+              value={(p) => `${p.points} pts · ${p.misses} missed`}
+              empty="Everyone's holding it together"
+              color={color}
+              delay={1.6}
+              tone="stink"
+            />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -859,7 +881,7 @@ function StarPlayers({ quiz, teams }) {
       </div>
       <div className="qb-side">
         <Moment
-          icon="🔥"
+          icon={<IconFlame />}
           title="Longest streak"
           rows={insights.bestStreak ? [insights.bestStreak] : []}
           value={(p) => `${p.bestStreak} in a row`}
@@ -869,7 +891,17 @@ function StarPlayers({ quiz, teams }) {
           tone="hot"
         />
         <Moment
-          icon="💀"
+          icon={<IconHorse />}
+          title="Dark horse"
+          rows={insights.darkHorse ? [insights.darkHorse] : []}
+          value={(p) => `up from #${p.worstRank} to #${p.rank}`}
+          empty="No comeback tonight"
+          color={color}
+          delay={1.6}
+          tone="horse"
+        />
+        <Moment
+          icon={<IconSkull />}
           title="Absolute stinker"
           rows={worst ? [worst] : []}
           value={(p) => `${p.points} pts · ${p.misses} missed`}

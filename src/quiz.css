@@ -994,3 +994,4 @@
   background: rgba(255, 120, 40, 0.18);
   color: #ffb066;
 }
+.quiz-own-streak { display: inline-flex; align-items: center; gap: 4px; }

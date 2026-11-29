@@ -1643,3 +1643,32 @@
 .tv-team-final-bars .tv-bar-track {
   height: calc(var(--u) * 4);
 }
+
+/* leaderboard line icons (flame / trend / skull) */
+.qb-moment-icon,
+.qb-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.qb-moment-icon svg,
+.qb-streak svg {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.15em;
+}
+.qb-moment.is-hot .qb-moment-icon { color: #ff9a4d; }
+.qb-moment.is-down .qb-moment-icon { color: #ff6b78; }
+.qb-moment.is-stink .qb-moment-icon { color: #a8d672; }
+.qb-moment.is-horse { border-color: rgba(168, 120, 255, 0.6); }
+.qb-moment.is-horse .qb-moment-icon { color: #b48cff; }
+/* four cards in the side column: a touch tighter so they fit any TV */
+.qb-side { gap: calc(var(--u) * 1.2); }
+.qb-moment { padding: calc(var(--u) * 1.4) calc(var(--u) * 2); }
+/* first couple of questions: just the top 5, centred */
+.qb.is-solo {
+  grid-template-columns: 1fr;
+  max-width: calc(var(--u) * 110);
+  width: 100%;
+  margin: 0 auto;
+}

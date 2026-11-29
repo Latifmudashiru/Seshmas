@@ -187,17 +187,33 @@ export function quizStandings(answers, questionsById, countedIds, players = []) 
 //   dropped   players whose rank got worse on the last question, biggest fall first
 //   stinkers  the worst runs (fewest points, most misses; an unanswered question counts as a miss),
 //             never anyone in the top 3
+//   darkHorses players climbing up from the bottom: they sat in the bottom half at some point,
+//             have climbed at least 2 places from their lowest spot, and did not fall on the last
+//             question. Biggest climb first.
 //   bestStreak the longest run of correct answers anyone managed this quiz
 // `byPlayer` has the same per-player numbers for every participant (phones show their own).
 export function quizInsights(answers, questionsById, state, players = []) {
   const counted = countedQuestionIds(state)
   const now = quizStandings(answers, questionsById, counted, players)
-  const empty = { leaders: [], streaks: [], dropped: [], stinkers: [], bestStreak: null, byPlayer: new Map(), counted: counted.length }
+  const empty = { leaders: [], streaks: [], dropped: [], stinkers: [], darkHorses: [], darkHorse: null, bestStreak: null, byPlayer: new Map(), counted: counted.length }
   if (counted.length === 0 || now.length === 0) return empty
 
   const prevRank = new Map()
   if (counted.length >= 2) {
     for (const s of quizStandings(answers, questionsById, counted.slice(0, -1), players)) prevRank.set(s.player_id, s.rank)
+  }
+
+  // lowest place each player has been in after any question so far (for the dark horses), and
+  // whether that place was in the bottom half of the field at the time
+  const worstRank = new Map()
+  const fromBottom = new Set()
+  for (let k = 1; k < counted.length; k++) {
+    const step = quizStandings(answers, questionsById, counted.slice(0, k), players)
+    const lastRank = step.length ? step[step.length - 1].rank : 0
+    for (const e of step) {
+      if (e.rank >= (worstRank.get(e.player_id) || 0)) worstRank.set(e.player_id, e.rank)
+      if (step.length >= 3 && e.rank > lastRank / 2) fromBottom.add(e.player_id)
+    }
   }
 
   // answers of this run on counted questions, by player then question
@@ -235,6 +251,9 @@ export function quizInsights(answers, questionsById, state, players = []) {
       // positive = climbed, negative = fell, null = no previous question to compare with
       move: prev ? prev - s.rank : null,
       misses: counted.length - s.correct,
+      // places climbed since their lowest spot (0 = this is their lowest)
+      climb: worstRank.has(s.player_id) ? Math.max(0, worstRank.get(s.player_id) - s.rank) : 0,
+      worstRank: worstRank.get(s.player_id) || s.rank,
     })
   }
 
@@ -252,12 +271,19 @@ export function quizInsights(answers, questionsById, state, players = []) {
     .filter((p) => p.rank > 3 && p.misses > 0)
     .sort((a, b) => a.points - b.points || b.misses - a.misses || b.rank - a.rank)
     .slice(0, 3)
+  const darkHorses = all
+    .filter((p) => fromBottom.has(p.player_id) && p.climb >= 2 && (p.move === null || p.move >= 0))
+    .sort((a, b) => b.climb - a.climb || a.rank - b.rank)
+    .slice(0, 3)
   const bestStreak = [...all].sort((a, b) => b.bestStreak - a.bestStreak || a.rank - b.rank)[0]
   return {
     leaders,
     streaks,
     dropped,
     stinkers,
+    darkHorses,
+    // the night's biggest climber from the bottom (for the finale)
+    darkHorse: darkHorses[0] || null,
     bestStreak: bestStreak && bestStreak.bestStreak >= 2 ? bestStreak : null,
     byPlayer,
     counted: counted.length,

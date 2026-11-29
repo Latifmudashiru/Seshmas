@@ -4695,3 +4695,12 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
 }
+
+/* intro splash crown (SVG) */
+.intro-crown {
+  display: flex;
+  justify-content: center;
+  color: var(--gold-light);
+  filter: drop-shadow(0 0 12px rgba(244, 200, 110, 0.5));
+  margin-bottom: 8px;
+}

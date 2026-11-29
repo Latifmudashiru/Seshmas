@@ -153,4 +153,43 @@ export const IconTikTok = make(
   { fill: 'currentColor', stroke: 'none' },
 )
 
+// Hot streak
+export const IconFlame = make(
+  <path d="M12 2.5c.8 3.8 6 6 6 11.5a6 6 0 0 1-12 0c0-2.8 1.6-4.7 2.9-5.8.1 1.9 1 3 2.2 3.3.3-3.6-.9-5.9.9-9z" />,
+)
+
+// Dropped places
+export const IconTrendDown = make(
+  <>
+    <path d="M3 7l6.5 6.5 4-4L21 17" />
+    <path d="M15 17h6v-6" />
+  </>,
+)
+
+// Dark horse: climbing up from the bottom
+export const IconHorse = make(
+  <>
+    <path d="M6 21h12" />
+    <path d="M8 21c0-3.2 1.3-5.3 3.6-6.8-2.3.2-4-.4-5.1-2l2.6-3.4c.6-2.1 2.1-3.7 4.4-4.5L14.6 3l.9 1.7c2.5 1.4 3.7 4.2 3.7 8V21" />
+    <circle cx="12.6" cy="8.4" r="0.9" fill="currentColor" />
+  </>,
+)
+
+// Having a stinker
+export const IconSkull = make(
+  <>
+    <path d="M12 3a8 8 0 0 0-5 14.2V20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2.8A8 8 0 0 0 12 3z" />
+    <circle cx="9" cy="12" r="1.6" fill="currentColor" />
+    <circle cx="15" cy="12" r="1.6" fill="currentColor" />
+    <path d="M10.5 21v-2.5M13.5 21v-2.5" />
+  </>,
+)
+
+export const IconCrown = make(
+  <>
+    <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10.5H5z" />
+    <path d="M5 21.5h14" />
+  </>,
+)
+
 export const SOCIAL_ICONS = { instagram: IconInstagram, snapchat: IconSnapchat, tiktok: IconTikTok }

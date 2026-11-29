@@ -1,71 +1,67 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Avatar from './Avatar'
 import Quiz from './Quiz'
-import { IconBack, IconInstagram, IconExternal } from './Icons'
-import { normalizeHandle } from '../socials'
+import TeamSymbol from './TeamSymbol'
 
 // Full-screen takeover for guests while an admin-run round is on (countdown, live, results).
-// It sits above everything and hides the tab bar; the only other thing a guest can open from
-// here is the list of Instagrams. No points anywhere.
+// It sits above everything and hides the tab bar. No points anywhere.
 
-function GuestInstagrams({ players, playerId, onBack }) {
-  const sorted = useMemo(
-    () => [...players].sort((a, b) => String(a.name).localeCompare(String(b.name))),
-    [players],
-  )
+// When the TV has finished rolling the dedicated drinkers (game reveal 4 s + reels ~7 s after the
+// game goes live), so a drinker's phone never gives it away before the TV does.
+const DRINKER_REVEAL_MS = 11000
+
+// "PGLA PRESENTS · SeshMas" at the top of every lock screen.
+function LockBrand() {
   return (
-    <div className="gl-ig">
-      <header className="overlay-head">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label="Back to the game">
-          <IconBack size={22} />
-        </button>
-        <span className="overlay-title">Guest Instagrams</span>
-        <div style={{ width: 44, flex: 'none' }} />
-      </header>
-      <div className="overlay-scroll">
-        <ul className="gl-ig-list">
-          {sorted.length === 0 && <li className="gl-ig-empty">Nobody has joined yet.</li>}
-          {sorted.map((p) => {
-            const handle = normalizeHandle(p.instagram || '')
-            const inner = (
-              <>
-                <Avatar player={p} size={44} />
-                <span className="gl-ig-text">
-                  <strong>
-                    {p.name}
-                    {p.id === playerId ? ' (you)' : ''}
-                  </strong>
-                  <span>{handle ? `@${handle}` : 'No Instagram'}</span>
-                </span>
-                {handle && (
-                  <span className="gl-ig-go" aria-hidden="true">
-                    <IconInstagram size={16} />
-                    <IconExternal size={13} />
-                  </span>
-                )}
-              </>
-            )
-            return (
-              <li key={p.id}>
-                {handle ? (
-                  <a
-                    className="gl-ig-row luxury-card"
-                    href={`https://www.instagram.com/${handle}/`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {inner}
-                  </a>
-                ) : (
-                  <div className="gl-ig-row luxury-card is-none">{inner}</div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+    <div className="gl-brand" aria-label="PGLA presents SeshMas">
+      <span className="gl-brand-presents">PGLA PRESENTS</span>
+      <span className="gl-brand-name">SeshMas</span>
     </div>
+  )
+}
+
+function ShotIcon({ size = 64 }) {
+  return (
+    <svg viewBox="0 0 48 56" width={size} height={(size * 56) / 48} aria-hidden="true">
+      <path d="M8 6h32l-4.5 44a3 3 0 0 1-3 2.7h-17a3 3 0 0 1-3-2.7z" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M11.5 22h25l-2.6 26.5a2 2 0 0 1-2 1.8H16.1a2 2 0 0 1-2-1.8z" fill="currentColor" opacity="0.35" />
+    </svg>
+  )
+}
+
+// Big "you're drinking" screen for the logged-in guest. `when` = 'game' (they are their team's
+// dedicated drinker for this game) or 'now' (the game is over and their team lost).
+function YouDrink({ team, title, when }) {
+  return (
+    <motion.div
+      className="gl-you-drink"
+      style={{ '--team': team?.color || 'var(--gold)' }}
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 220, damping: 16 }}
+    >
+      <motion.div
+        className="gl-you-drink-icon"
+        animate={{ rotate: [0, -10, 10, -6, 6, 0] }}
+        transition={{ delay: 0.5, duration: 0.9 }}
+      >
+        <ShotIcon size={64} />
+      </motion.div>
+      <span className="gl-you-drink-kicker">{when === 'now' ? 'BOTTOMS UP' : 'DEDICATED DRINKER'}</span>
+      <h1 className="gl-you-drink-title">{when === 'now' ? "You're drinking!" : "You're drinking this game"}</h1>
+      {team && (
+        <p className="gl-you-drink-team">
+          <TeamSymbol team={team} />
+          <span style={{ color: team.color }}>{team.name}</span>
+        </p>
+      )}
+      <p className="gl-you-drink-sub">
+        {when === 'now'
+          ? 'Your team didn\u2019t win. Drink up!'
+          : `If your team doesn\u2019t win ${title || 'this game'}, you drink. Look at the TV!`}
+      </p>
+    </motion.div>
   )
 }
 
@@ -125,7 +121,21 @@ function LookAtTv({ title }) {
   )
 }
 
-function Live({ game }) {
+function Live({ game, teams, playerId }) {
+  const myTeam = (teams || []).find((t) => t.members?.some((m) => m.id === playerId)) || null
+  const isDrinker = !!myTeam && (myTeam.drinker_id === playerId || myTeam.drinker2_id === playerId)
+  const st = game.state
+  const liveAt = st?.started_at ? Date.parse(st.started_at) + (Number(st.countdown_s) || 0) * 1000 : null
+  const revealAt = liveAt != null ? liveAt + DRINKER_REVEAL_MS : null
+  const serverNow = () => Date.now() + (game.serverOffsetMs || 0)
+  const [, tick] = useState(0)
+  const waiting = isDrinker && revealAt != null && serverNow() < revealAt
+  useEffect(() => {
+    if (!waiting) return undefined
+    const t = setTimeout(() => tick((n) => n + 1), Math.max(50, revealAt - serverNow()))
+    return () => clearTimeout(t)
+  })
+  if (isDrinker && !waiting) return <YouDrink team={myTeam} title={game.title} when="game" />
   return <LookAtTv title={game.title} />
 }
 
@@ -134,6 +144,7 @@ export function PreGameLock({ phase, left, title }) {
   const secs = Math.max(1, Math.ceil(left / 1000))
   return (
     <div className="game-lock" role="dialog" aria-modal="true" aria-label="Next game starting">
+      <LockBrand />
       <div className="game-lock-body">
         <AnimatePresence mode="wait">
           {phase === 'count' ? (
@@ -178,6 +189,105 @@ export function PreGameLock({ phase, left, title }) {
   )
 }
 
+// Game over (winner mode): the verdict for THIS guest is the main thing on screen
+// (WINNER / LOSER, and YOU DRINK when they are drinking), then who else is drinking, by team.
+function GameOver({ game, players, teams, playerId, winner, picked, drawKey }) {
+  const meRow = players.find((p) => p.id === playerId)
+  const myTeam = (teams || []).find((t) => t.id === meRow?.team_id) || null
+  const iDrink = picked.some((p) => p.id === playerId)
+  const myTeamWon = !!winner && myTeam?.id === winner.id
+  const verdict = myTeamWon ? 'win' : myTeam ? 'lose' : 'none'
+
+  // the other drinkers, grouped under their team
+  const others = picked.filter((p) => p.id !== playerId)
+  const groups = (teams || [])
+    .map((t) => ({ team: t, people: others.filter((p) => p.team_id === t.id) }))
+    .filter((g) => g.people.length > 0)
+  const loose = others.filter((p) => !(teams || []).some((t) => t.id === p.team_id))
+  if (loose.length) groups.push({ team: null, people: loose })
+
+  const heroColor = verdict === 'win' ? winner.color : myTeam?.color || 'var(--gold)'
+  return (
+    <div className="gl-over" key={drawKey}>
+      <motion.section
+        className={`gl-verdict is-${verdict} ${iDrink ? 'is-drinking' : ''}`}
+        style={{ '--team': heroColor }}
+        initial={{ opacity: 0, scale: 0.85, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 230, damping: 17 }}
+      >
+        <span className="gl-verdict-kicker">GAME OVER · {game.title}</span>
+        {verdict === 'win' && <h1 className="gl-verdict-word">WINNER</h1>}
+        {verdict === 'lose' && <h1 className="gl-verdict-word is-lose">{winner ? 'LOSER' : 'NO WINNER'}</h1>}
+        {verdict === 'none' && <h1 className="gl-verdict-word">{winner ? 'GAME OVER' : 'NO WINNER'}</h1>}
+        {myTeam && (
+          <p className="gl-verdict-team">
+            <TeamSymbol team={myTeam} />
+            <span style={{ color: myTeam.color }}>{myTeam.name}</span>
+          </p>
+        )}
+        {iDrink ? (
+          <motion.div
+            className="gl-verdict-drink"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.45, type: 'spring', stiffness: 260, damping: 13 }}
+          >
+            <ShotIcon size={34} />
+            <span>YOU DRINK</span>
+          </motion.div>
+        ) : verdict === 'win' ? (
+          <p className="gl-verdict-sub">Your team won. Sit back and enjoy the show!</p>
+        ) : verdict === 'lose' ? (
+          <p className="gl-verdict-sub">Your team&apos;s drinkers are drinking.</p>
+        ) : null}
+      </motion.section>
+
+      {winner && !myTeamWon && (
+        <p className="gl-over-winner">
+          Winners <TeamSymbol team={winner} />
+          <strong style={{ color: winner.color }}>{winner.name}</strong>
+        </p>
+      )}
+
+      {groups.length > 0 && (
+        <section className="gl-over-drinkers">
+          <span className="gl-over-label">{iDrink ? 'DRINKING WITH YOU' : winner ? 'EVERYONE ELSE DRINKS' : 'EVERYONE DRINKS'}</span>
+          <div className="gl-over-teams">
+            {groups.map((g, gi) => (
+              <motion.div
+                key={g.team?.id || 'none'}
+                className="gl-over-team"
+                style={{ '--team': g.team?.color || 'var(--gold)' }}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.7 + gi * 0.12, duration: 0.4 }}
+              >
+                {g.team && (
+                  <span className="gl-over-team-name">
+                    <TeamSymbol team={g.team} />
+                    {g.team.name}
+                  </span>
+                )}
+                <div className="gl-over-people">
+                  {g.people.map((p) => (
+                    <span key={p.id} className="gl-over-person">
+                      <Avatar player={p} size={34} />
+                      <span>{p.name}</span>
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <p className="gl-hint">Look at the TV screen!</p>
+    </div>
+  )
+}
+
 function Results({ game, players, teams, playerId }) {
   const { round, title } = game
   const loser = round?.loser_team_id ? teams.find((t) => t.id === round.loser_team_id) : null
@@ -189,51 +299,7 @@ function Results({ game, players, teams, playerId }) {
   const drawKey = ids.join(',')
 
   if (round?.ended_at && !loser) {
-    const myTeamWon = winner && players.find((p) => p.id === playerId)?.team_id === winner.id
-    return (
-      <div className="gl-center gl-results">
-        <span className="brand-presents-text">GAME OVER · {title}</span>
-        {winner ? (
-          <motion.p
-            className="gl-winner"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 240, damping: 15 }}
-          >
-            Winners <strong style={{ color: winner.color }}>{winner.name}</strong>
-          </motion.p>
-        ) : (
-          <h1 className="gl-title">No winner</h1>
-        )}
-        {me ? (
-          <motion.p
-            className="gl-me"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.4, type: 'spring', stiffness: 260, damping: 14 }}
-          >
-            You&apos;re drinking. Bottoms up!
-          </motion.p>
-        ) : myTeamWon ? (
-          <p className="gl-drawn-label">Your team won. Enjoy watching!</p>
-        ) : null}
-        <p className="gl-drawn-label">{winner ? 'Everyone else drinks' : 'Everyone drinks'}</p>
-        <ul className="gl-picked" key={drawKey}>
-          {picked.map((p, i) => (
-            <motion.li
-              key={p.id}
-              initial={{ opacity: 0, y: 20, scale: 0.8 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ delay: 0.3 + i * 0.12, type: 'spring', stiffness: 240, damping: 16 }}
-            >
-              <Avatar player={p} size={44} />
-              <strong>{p.name}</strong>
-            </motion.li>
-          ))}
-        </ul>
-        <p className="gl-hint">Look at the TV screen!</p>
-      </div>
-    )
+    return <GameOver game={game} players={players} teams={teams} playerId={playerId} winner={winner} picked={picked} drawKey={drawKey} />
   }
 
   if (!round || !loser) {
@@ -302,7 +368,6 @@ function Results({ game, players, teams, playerId }) {
 }
 
 export default function GameLock({ game, quiz, players, teams, playerId }) {
-  const [showGuests, setShowGuests] = useState(false)
   const { status } = game
   const quizLive = status === 'live' && game.kind === 'quiz' && quiz.available
 
@@ -310,22 +375,12 @@ export default function GameLock({ game, quiz, players, teams, playerId }) {
   if (status === 'countdown') body = <Countdown game={game} />
   else if (status === 'results') body = <Results game={game} players={players} teams={teams} playerId={playerId} />
   else if (quizLive) body = <Quiz quiz={quiz} isAdmin={false} playerId={playerId} embedded />
-  else body = <Live game={game} />
+  else body = <Live game={game} teams={teams} playerId={playerId} />
 
   return (
     <div className="game-lock" role="dialog" aria-modal="true" aria-label="Game in progress">
-      {showGuests ? (
-        <GuestInstagrams players={players} playerId={playerId} onBack={() => setShowGuests(false)} />
-      ) : (
-        <>
-          <div className={`game-lock-body ${quizLive ? 'is-quiz' : ''}`}>{body}</div>
-          <div className="game-lock-footer">
-            <button type="button" className="btn-luxury-outline gl-ig-btn" onClick={() => setShowGuests(true)}>
-              <IconInstagram size={16} /> Guest Instagrams
-            </button>
-          </div>
-        </>
-      )}
+      {!quizLive && <LockBrand />}
+      <div className={`game-lock-body ${quizLive ? 'is-quiz' : ''}`}>{body}</div>
     </div>
   )
 }

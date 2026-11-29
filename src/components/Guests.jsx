@@ -232,7 +232,15 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                               <strong>
                                 {m.name} {m.id === me?.id && '(You)'}
                               </strong>
-                              <span>{isAdmin && m.isDrinker ? '🍷 Dedicated Drinker' : 'Team member'}</span>
+                              <span>
+                                {isAdmin && m.isDrinker ? (
+                                  <>
+                                    <IconShot size={12} /> Dedicated Drinker
+                                  </>
+                                ) : (
+                                  'Team member'
+                                )}
+                              </span>
                             </div>
                             <span className="peek-view-arrow">Profile →</span>
                           </div>
