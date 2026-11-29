@@ -103,12 +103,15 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
               )}
             </div>
 
-            <div className="dash-team-drinker-row">
-              <span className="drinker-icon-wrap"><IconShot size={14} /></span>
-              <span className="drinker-text">
-                Dedicated Drinkers: <strong>{myTeam.drinkerNames || 'Unassigned'}</strong>
-              </span>
-            </div>
+            {/* drinkers are revealed on the TV when a game starts: admins only here */}
+            {isAdmin && (
+              <div className="dash-team-drinker-row">
+                <span className="drinker-icon-wrap"><IconShot size={14} /></span>
+                <span className="drinker-text">
+                  Dedicated Drinkers: <strong>{myTeam.drinkerNames || 'Unassigned'}</strong>
+                </span>
+              </div>
+            )}
 
             <div className="dash-team-action-bar">
               <button

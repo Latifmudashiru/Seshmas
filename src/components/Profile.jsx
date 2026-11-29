@@ -115,7 +115,7 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
                 <span className="section-caption-tag" style={{ color: 'var(--gold)', fontFamily: 'var(--font-heading)', letterSpacing: '0.14em' }}>
                   TOURNAMENT ALLIANCE
                 </span>
-                {(playerTeam?.drinker_id === player.id || playerTeam?.drinker2_id === player.id) && (
+                {isAdmin && (playerTeam?.drinker_id === player.id || playerTeam?.drinker2_id === player.id) && (
                   <span className="team-drinker-pill">
                     <IconShot size={12} /> Designated Drinker
                   </span>

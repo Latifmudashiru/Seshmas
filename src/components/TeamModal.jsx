@@ -156,7 +156,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                     >
                       <div className="peek-roster-header">
                         <span className="peek-roster-label">TEAM MEMBERS & ROSTER</span>
-                        {team.drinkers?.length > 0 && (
+                        {isAdmin && team.drinkers?.length > 0 && (
                           <span className="peek-drinker-badge">
                             <IconShot size={12} /> Drinkers: <strong>{team.drinkerNames}</strong>
                           </span>
@@ -182,7 +182,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                             >
                               <div className="peek-member-avatar-wrap">
                                 <Avatar player={member} size={42} />
-                                {member.isDrinker && (
+                                {isAdmin && member.isDrinker && (
                                   <span className="drinker-icon-tag" title="Designated Drinker">
                                     <IconShot size={10} />
                                   </span>
@@ -193,7 +193,7 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                                   {member.name} {member.id === me?.id && '(You)'}
                                 </span>
                                 <span className="peek-member-sub">
-                                  {member.isDrinker ? 'Dedicated Drinker' : 'Team member'}
+                                  {isAdmin && member.isDrinker ? 'Dedicated Drinker' : 'Team member'}
                                 </span>
                               </div>
                             </div>

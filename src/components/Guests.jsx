@@ -190,8 +190,8 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                     </button>
                   </div>
 
-                  {/* Dedicated Drinker notice */}
-                  {team.drinkers?.length > 0 && (
+                  {/* Dedicated Drinker notice (admins only: guests find out on the TV) */}
+                  {isAdmin && team.drinkers?.length > 0 && (
                     <div className="team-drinker-strip">
                       <IconShot size={12} />
                       <span>Dedicated Drinkers: <strong>{team.drinkerNames}</strong></span>
@@ -221,7 +221,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                               <strong>
                                 {m.name} {m.id === me?.id && '(You)'}
                               </strong>
-                              <span>{m.isDrinker ? '🍷 Dedicated Drinker' : 'Team member'}</span>
+                              <span>{isAdmin && m.isDrinker ? '🍷 Dedicated Drinker' : 'Team member'}</span>
                             </div>
                             <span className="peek-view-arrow">Profile →</span>
                           </div>

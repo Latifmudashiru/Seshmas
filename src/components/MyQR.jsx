@@ -9,7 +9,7 @@ import { supabase } from '../supabase'
 import { normalizeHandle } from '../socials'
 import { loadMe } from '../session'
 
-export default function MyQR({ playerId, onLeave, teamsState }) {
+export default function MyQR({ playerId, onLeave, teamsState, isAdmin = false }) {
   const { players } = usePlayers()
   // fall back to this device's saved copy until the live list arrives, so nothing flashes empty
   const me = players.find((p) => p.id === playerId) || loadMe(playerId)
@@ -170,7 +170,7 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
               <Avatar player={me} size={56} />
             </div>
             <span className="vip-pass-val text-gold">
-              {me?.id && (myTeam?.drinker_id === me.id || myTeam?.drinker2_id === me.id) ? 'Drinker' : 'Member'}
+              {isAdmin && me?.id && (myTeam?.drinker_id === me.id || myTeam?.drinker2_id === me.id) ? 'Drinker' : 'Member'}
             </span>
           </div>
         </div>

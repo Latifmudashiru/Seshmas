@@ -212,6 +212,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             playerId={playerId}
             onLeave={onLeave}
             teamsState={teamsState}
+            isAdmin={isAdmin}
           />
         )}
         {showQuizBanner && !top && <div className="quiz-banner-spacer" aria-hidden="true" />}
