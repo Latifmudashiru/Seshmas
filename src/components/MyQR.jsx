@@ -14,11 +14,12 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
   const me = players.find((p) => p.id === playerId) || loadMe(playerId)
   const myTeam = teamsState?.myTeam
 
+  const meName = me?.name || ''
+  const meInstagram = (me?.instagram || '').replace(/^@+/, '')
+
   const [isEditing, setIsEditing] = useState(false)
-  const [form, setForm] = useState({
-    name: '',
-    instagram: '',
-  })
+  // start pre-filled with what is saved, so a guest only changes the field they want
+  const [form, setForm] = useState({ name: meName, instagram: meInstagram })
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -26,8 +27,6 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
   // Re-sync the form when the saved name / instagram change. Compare primitive values, not `me`:
   // usePlayers builds fresh row objects on every render, so an effect keyed on [me] reset the
   // form (and re-rendered) on every render, wiping whatever the guest was typing.
-  const meName = me?.name || ''
-  const meInstagram = me?.instagram || ''
   const [synced, setSynced] = useState({ name: meName, instagram: meInstagram })
   if (synced.name !== meName || synced.instagram !== meInstagram) {
     setSynced({ name: meName, instagram: meInstagram })
@@ -72,7 +71,12 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
             className="btn-luxury-outline"
             style={{ fontSize: '12px', padding: '6px 14px' }}
             aria-expanded={isEditing}
-            onClick={() => setIsEditing(!isEditing)}
+            onClick={() => {
+              // opening (or cancelling) always shows the saved values, never a blank or stale form
+              setForm({ name: meName, instagram: meInstagram })
+              setSaveError('')
+              setIsEditing(!isEditing)
+            }}
           >
             <IconEdit size={13} />
             <span>{isEditing ? 'Cancel' : 'Edit'}</span>
@@ -106,6 +110,11 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
 
         {/* QR Code Container */}
         <div className="vip-qr-container">
+          {/* whose pass this is, right on top of the code so a screenshot always shows it */}
+          <div className="vip-pass-holder">
+            <span className="vip-pass-holder-label">PASS HOLDER</span>
+            <span className="vip-pass-holder-name">{meName || 'Guest'}</span>
+          </div>
           <div className="vip-qr-frame">
             <QRCodeSVG
               value={qrTarget}
@@ -133,7 +142,10 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
             <button
               type="button"
               className="vip-instagram-pill add"
-              onClick={() => setIsEditing(true)}
+              onClick={() => {
+                setForm({ name: meName, instagram: meInstagram })
+                setIsEditing(true)
+              }}
             >
               <IconInstagram size={18} />
               <span>Tap to Add Your Instagram</span>

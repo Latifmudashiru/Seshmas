@@ -1429,3 +1429,217 @@
   height: calc(var(--u) * 6) !important;
 }
 .res-person strong { font-size: calc(var(--u) * 1.6); color: #fff4cf; }
+
+/* ---------- quiz leaderboard (Kahoot-style, between questions) ---------- */
+.qb-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qb-stage > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.qb {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: calc(var(--u) * 2.4);
+}
+
+.qb-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 1.4);
+  min-height: 0;
+}
+
+.qb-top li {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.6);
+  padding: calc(var(--u) * 1.3) calc(var(--u) * 2.4);
+  border-radius: calc(var(--u) * 1.4);
+  background: rgba(10, 4, 5, 0.66);
+  border: calc(var(--u) * 0.15) solid var(--border);
+  font-size: calc(var(--u) * 3.8);
+}
+
+.qb-top li.is-first {
+  border-color: var(--gold);
+  background: linear-gradient(90deg, rgba(221, 168, 58, 0.22), rgba(10, 4, 5, 0.66) 70%);
+  box-shadow: 0 0 calc(var(--u) * 3) rgba(221, 168, 58, 0.35);
+  font-size: calc(var(--u) * 4.4);
+}
+
+.qb-rank {
+  flex: none;
+  width: calc(var(--u) * 5);
+  text-align: center;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.qb-move {
+  flex: none;
+  width: calc(var(--u) * 5);
+  font-size: 0.55em;
+  font-weight: 800;
+  text-align: center;
+}
+.qb-move.is-up { color: #2ed573; }
+.qb-move.is-down { color: #ff6b78; }
+.qb-move.is-same { color: var(--text-muted, rgba(255, 255, 255, 0.45)); }
+
+.qb-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qb-streak {
+  flex: none;
+  font-size: 0.6em;
+  font-weight: 800;
+  padding: calc(var(--u) * 0.3) calc(var(--u) * 1);
+  border-radius: 999px;
+  background: rgba(255, 120, 40, 0.18);
+  color: #ffb066;
+}
+
+.qb-gain {
+  flex: none;
+  font-size: 0.55em;
+  font-weight: 800;
+  color: #2ed573;
+}
+
+.qb-pts {
+  flex: none;
+  min-width: calc(var(--u) * 7);
+  text-align: right;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.qb-side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 1.6);
+}
+
+.qb-moment {
+  padding: calc(var(--u) * 1.8) calc(var(--u) * 2.2);
+  border-radius: calc(var(--u) * 1.4);
+  border: calc(var(--u) * 0.2) solid var(--border-gold);
+  background: rgba(10, 4, 5, 0.72);
+}
+.qb-moment.is-hot { border-color: rgba(255, 140, 60, 0.7); }
+.qb-moment.is-down { border-color: rgba(255, 107, 120, 0.6); }
+.qb-moment.is-stink { border-color: rgba(150, 200, 90, 0.55); }
+
+.qb-moment-title {
+  margin: 0 0 calc(var(--u) * 1) 0;
+  font-family: var(--font-heading);
+  font-size: calc(var(--u) * 2.4);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold-light);
+}
+
+.qb-moment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.7);
+}
+
+.qb-moment-list li {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 1.2);
+  font-size: calc(var(--u) * 2.6);
+}
+
+.qb-moment-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qb-moment-val {
+  flex: none;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+}
+
+.qb-moment-empty {
+  margin: 0;
+  font-size: calc(var(--u) * 2.2);
+  color: var(--text-secondary, rgba(255, 255, 255, 0.6));
+  font-style: italic;
+}
+
+.qb-next-hint {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-size: calc(var(--u) * 2.2);
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  animation: qb-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes qb-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ---------- quiz finale: team totals ---------- */
+.tv-team-final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 2.6);
+  text-align: center;
+}
+
+.tv-team-final-head {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 6.4);
+  line-height: 1.1;
+  color: var(--gold-light);
+}
+
+.tv-team-final-bars {
+  width: min(100%, calc(var(--u) * 100));
+  text-align: left;
+}
+.tv-team-final-bars .tv-bar-head {
+  font-size: calc(var(--u) * 4.4);
+}
+.tv-team-final-bars .tv-bar-track {
+  height: calc(var(--u) * 4);
+}

@@ -112,13 +112,17 @@ function PlayerRows({ rows, onOpenProfile }) {
 }
 
 // A guest's OWN quiz numbers, never anybody else's.
-function OwnResult({ standing, label }) {
+function OwnResult({ standing, insight, label }) {
   if (!standing) return null
+  const move = insight?.move
   return (
     <div className="quiz-result luxury-card is-right" role="status">
       <strong className="quiz-result-title">
         {label}: {standing.points} pts · #{standing.rank}
+        {move > 0 && <span className="quiz-own-move is-up"> ▲{move}</span>}
+        {move < 0 && <span className="quiz-own-move is-down"> ▼{-move}</span>}
       </strong>
+      {insight?.streak >= 2 && <span className="quiz-own-streak">🔥 {insight.streak} in a row</span>}
     </div>
   )
 }
@@ -358,7 +362,7 @@ function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
         </div>
       )}
 
-      {!isAdmin && <OwnResult standing={myStanding} label="You" />}
+      {!isAdmin && <OwnResult standing={myStanding} insight={quiz.myInsight} label="You" />}
 
       {isAdmin && (
         <>
@@ -430,7 +434,7 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
 
       {!isAdmin ? (
         <>
-          <OwnResult standing={myStanding} label="Your result" />
+          <OwnResult standing={myStanding} insight={quiz.myInsight} label="Your result" />
           <div className="quiz-card luxury-card">
             <p className="quiz-muted">Thanks for playing! The admins will take it from here.</p>
           </div>

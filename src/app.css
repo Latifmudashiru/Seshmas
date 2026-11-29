@@ -1364,6 +1364,29 @@
   padding: 16px 0 20px;
 }
 
+.vip-pass-holder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 14px;
+  max-width: 100%;
+  text-align: center;
+}
+.vip-pass-holder-label {
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  color: var(--gold);
+  font-weight: 700;
+}
+.vip-pass-holder-name {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--gold-light);
+  overflow-wrap: anywhere;
+}
+
 .vip-qr-frame {
   padding: 14px;
   background: #FFF8F0;

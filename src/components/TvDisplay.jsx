@@ -599,10 +599,134 @@ function QuestionScreen({ quiz }) {
   )
 }
 
-function RevealScreen({ quiz }) {
-  const { currentQuestion: q, questionNumber, runQuestionCount, currentOptionCounts, standings } = quiz
-  const top = standings.filter((s) => s.points > 0).slice(0, 5)
-  if (!q) return <Notice text="This question is no longer available." />
+// Kahoot-style: the answer first, then the leaderboard (top 5, streaks, drops, stinkers).
+const ANSWER_HOLD_MS = 5000
+// Finale: star players first, then the team totals (the result that counts).
+const STARS_HOLD_MS = 10000
+
+// true once `ms` has passed since mount (quiz screens remount per question, so no reset needed)
+function useAfter(ms) {
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setDone(true), ms)
+    return () => clearTimeout(t)
+  }, [ms])
+  return done
+}
+
+function teamColorOf(teams) {
+  const byId = new Map((teams || []).map((t) => [t.id, t.color]))
+  return (p) => byId.get(p?.player?.team_id) || 'var(--text-primary)'
+}
+
+function Move({ move }) {
+  if (move === null || move === undefined) return <span className="qb-move" aria-hidden="true" />
+  if (move > 0) return <span className="qb-move is-up">▲{move}</span>
+  if (move < 0) return <span className="qb-move is-down">▼{-move}</span>
+  return <span className="qb-move is-same">–</span>
+}
+
+function Moment({ icon, title, rows, value, empty, color, delay, tone }) {
+  return (
+    <motion.section
+      className={`qb-moment ${tone ? `is-${tone}` : ''}`}
+      initial={{ opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <h3 className="qb-moment-title">
+        <span aria-hidden="true">{icon}</span> {title}
+      </h3>
+      {rows.length === 0 ? (
+        <p className="qb-moment-empty">{empty}</p>
+      ) : (
+        <ul className="qb-moment-list">
+          {rows.map((p) => (
+            <li key={p.player_id}>
+              <span className="qb-moment-name" style={{ color: color(p) }}>
+                {p.name}
+              </span>
+              <span className="qb-moment-val">{value(p)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </motion.section>
+  )
+}
+
+function QuizLeaderboard({ quiz, teams }) {
+  const { insights, questionNumber, runQuestionCount } = quiz
+  const color = teamColorOf(teams)
+  const last = questionNumber >= runQuestionCount && runQuestionCount > 0
+  return (
+    <div className="tv-quiz">
+      <div className="tv-quiz-head">
+        <span className="tv-pill">Leaderboard</span>
+        <span className="tv-pill is-soft">
+          {last ? 'Final question done' : `After question ${questionNumber} of ${runQuestionCount || '?'}`}
+        </span>
+      </div>
+      <div className="qb">
+        <ol className="qb-top">
+          {insights.leaders.map((p, i) => (
+            <motion.li
+              key={p.player_id}
+              className={i === 0 ? 'is-first' : ''}
+              initial={{ opacity: 0, x: -70 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.15 + (insights.leaders.length - 1 - i) * 0.18, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <span className="qb-rank">{p.rank}</span>
+              <Move move={p.move} />
+              <span className="qb-name" style={{ color: color(p) }}>
+                {p.name}
+              </span>
+              {p.streak >= 2 && <span className="qb-streak">🔥 {p.streak}</span>}
+              {p.lastPoints > 0 && <span className="qb-gain">+{p.lastPoints}</span>}
+              <span className="qb-pts">{p.points}</span>
+            </motion.li>
+          ))}
+        </ol>
+        <div className="qb-side">
+          <Moment
+            icon="🔥"
+            title="On a streak"
+            rows={insights.streaks}
+            value={(p) => `${p.streak} in a row`}
+            empty="Nobody's on a run yet"
+            color={color}
+            delay={1.1}
+            tone="hot"
+          />
+          <Moment
+            icon="📉"
+            title="Just dropped"
+            rows={insights.dropped}
+            value={(p) => `▼ ${-p.move} to #${p.rank}`}
+            empty={insights.counted < 2 ? 'Ask again after the next one' : 'Nobody slipped. Yet.'}
+            color={color}
+            delay={1.35}
+            tone="down"
+          />
+          <Moment
+            icon="💀"
+            title="Absolute stinker"
+            rows={insights.stinkers}
+            value={(p) => `${p.points} pts · ${p.misses} missed`}
+            empty="Everyone's holding it together"
+            color={color}
+            delay={1.6}
+            tone="stink"
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AnswerReveal({ quiz }) {
+  const { currentQuestion: q, questionNumber, runQuestionCount, currentOptionCounts } = quiz
   return (
     <div className="tv-quiz">
       <div className="tv-quiz-head">
@@ -612,40 +736,42 @@ function RevealScreen({ quiz }) {
         <span className="tv-pill is-soft">Answer revealed</span>
       </div>
       <h1 className="tv-prompt tv-prompt-sm">{q.prompt}</h1>
-      <div className="tv-reveal">
-        <div className="tv-options tv-options-reveal">
-          {q.options.map((text, i) => {
-            const correct = i === q.correct_index
-            const n = currentOptionCounts[i] || 0
-            return (
-              <div key={i} className={`tv-option ${correct ? 'is-correct' : 'is-dim'}`} style={{ '--c': OPTION_COLORS[i] }}>
-                <span className="tv-option-badge">{OPTION_LETTERS[i]}</span>
-                <span className="tv-option-text">{text}</span>
-                <span className="tv-option-count">
-                  {n} {n === 1 ? 'pick' : 'picks'}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-        <aside className="tv-panel">
-          <h2 className="tv-panel-title">Top players</h2>
-          {top.length === 0 ? (
-            <p className="tv-muted">No points yet</p>
-          ) : (
-            <ol className="tv-rank-list">
-              {top.map((s) => (
-                <li key={s.player_id}>
-                  <span className="tv-rank-num">{s.rank}</span>
-                  <span className="tv-rank-name">{s.name}</span>
-                  <span className="tv-rank-pts">{s.points}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </aside>
+      <div className="tv-options tv-options-reveal">
+        {q.options.map((text, i) => {
+          const correct = i === q.correct_index
+          const n = currentOptionCounts[i] || 0
+          return (
+            <div key={i} className={`tv-option ${correct ? 'is-correct' : 'is-dim'}`} style={{ '--c': OPTION_COLORS[i] }}>
+              <span className="tv-option-badge">{OPTION_LETTERS[i]}</span>
+              <span className="tv-option-text">{text}</span>
+              <span className="tv-option-count">
+                {n} {n === 1 ? 'pick' : 'picks'}
+              </span>
+            </div>
+          )
+        })}
       </div>
     </div>
+  )
+}
+
+function RevealScreen({ quiz, teams }) {
+  const showBoard = useAfter(ANSWER_HOLD_MS)
+  if (!quiz.currentQuestion) return <Notice text="This question is no longer available." />
+  const board = showBoard && quiz.insights.leaders.length > 0
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={board ? 'board' : 'answer'}
+        className="qb-stage"
+        initial={{ opacity: 0, scale: 0.97, filter: 'blur(8px)' }}
+        animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+        exit={{ opacity: 0, scale: 1.03, filter: 'blur(8px)' }}
+        transition={{ duration: 0.5 }}
+      >
+        {board ? <QuizLeaderboard quiz={quiz} teams={teams} /> : <AnswerReveal quiz={quiz} />}
+      </motion.div>
+    </AnimatePresence>
   )
 }
 
@@ -674,18 +800,19 @@ function Bars({ rows, empty }) {
   )
 }
 
-function FinishedScreen({ quiz }) {
-  const { standings, teamStandings } = quiz
-  const scored = standings.filter((s) => s.points > 0)
+function StarPlayers({ quiz, teams }) {
+  const { insights } = quiz
+  const color = teamColorOf(teams)
+  const scored = insights.leaders.filter((s) => s.points > 0)
   const podium = scored.slice(0, 3)
-  const next = scored.slice(3, 8)
+  const next = scored.slice(3, 5)
   // podium order: 2nd, 1st, 3rd
   const order = [podium[1], podium[0], podium[2]]
-  const teamRows = teamStandings.map((t) => ({ id: t.team_id, name: t.name, color: t.color, points: t.points }))
+  const worst = insights.stinkers[0]
   return (
     <div className="tv-finished">
       <div className="tv-finished-main">
-        <span className="tv-kicker">SESH QUIZ · FINAL RESULTS</span>
+        <span className="tv-kicker">SESH QUIZ · STAR PLAYERS</span>
         {scored.length === 0 ? (
           <p className="tv-muted">Nobody scored this time.</p>
         ) : (
@@ -698,9 +825,11 @@ function FinishedScreen({ quiz }) {
                     className={`tv-pod tv-pod-${s.rank <= 3 ? s.rank : 3}`}
                     initial={{ opacity: 0, y: 60 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.2 + (i === 1 ? 0.8 : i === 0 ? 0.4 : 0) , duration: 0.6 }}
+                    transition={{ delay: 0.2 + (i === 1 ? 0.8 : i === 0 ? 0.4 : 0), duration: 0.6 }}
                   >
-                    <span className="tv-pod-name">{s.name}</span>
+                    <span className="tv-pod-name" style={{ color: color(s) }}>
+                      {s.name}
+                    </span>
                     <div className="tv-pod-block">
                       <span className="tv-pod-place">{s.rank}</span>
                       <span className="tv-pod-pts">{s.points} pts</span>
@@ -716,7 +845,9 @@ function FinishedScreen({ quiz }) {
                 {next.map((s) => (
                   <li key={s.player_id}>
                     <span className="tv-rank-num">{s.rank}</span>
-                    <span className="tv-rank-name">{s.name}</span>
+                    <span className="tv-rank-name" style={{ color: color(s) }}>
+                      {s.name}
+                    </span>
                     <span className="tv-rank-pts">{s.points}</span>
                   </li>
                 ))}
@@ -725,18 +856,85 @@ function FinishedScreen({ quiz }) {
           </>
         )}
       </div>
-      <aside className="tv-panel">
-        <h2 className="tv-panel-title">Team quiz standings</h2>
-        <Bars rows={teamRows} empty="No teams yet" />
-      </aside>
+      <div className="qb-side">
+        <Moment
+          icon="🔥"
+          title="Longest streak"
+          rows={insights.bestStreak ? [insights.bestStreak] : []}
+          value={(p) => `${p.bestStreak} in a row`}
+          empty="No streaks tonight"
+          color={color}
+          delay={1.4}
+          tone="hot"
+        />
+        <Moment
+          icon="💀"
+          title="Absolute stinker"
+          rows={worst ? [worst] : []}
+          value={(p) => `${p.points} pts · ${p.misses} missed`}
+          empty="Nobody stank it out"
+          color={color}
+          delay={1.8}
+          tone="stink"
+        />
+        <p className="qb-next-hint">Team totals coming up…</p>
+      </div>
     </div>
   )
 }
 
-function QuizScreen({ quiz }) {
+function TeamFinale({ quiz }) {
+  const rows = quiz.teamStandings.map((t) => ({ id: t.team_id, name: t.name, color: t.color, points: t.points }))
+  const top = quiz.teamStandings[0]
+  const tie = top && quiz.teamStandings.filter((t) => t.rank === 1).length > 1
+  return (
+    <div className="tv-team-final">
+      <span className="tv-kicker">SESH QUIZ · FINAL TEAM TOTALS</span>
+      {top && top.points > 0 && (
+        <motion.h1
+          className="tv-team-final-head"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 1.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {tie ? (
+            "It's a tie at the top!"
+          ) : (
+            <>
+              <span style={{ color: top.color }}>{top.name}</span> win the quiz
+            </>
+          )}
+        </motion.h1>
+      )}
+      <div className="tv-team-final-bars">
+        <Bars rows={rows} empty="No teams yet" />
+      </div>
+    </div>
+  )
+}
+
+function FinishedScreen({ quiz, teams }) {
+  const showTeams = useAfter(STARS_HOLD_MS)
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={showTeams ? 'teams' : 'stars'}
+        className="qb-stage"
+        initial={{ opacity: 0, scale: 0.97, filter: 'blur(8px)' }}
+        animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+        exit={{ opacity: 0, scale: 1.03, filter: 'blur(8px)' }}
+        transition={{ duration: 0.6 }}
+      >
+        {showTeams ? <TeamFinale quiz={quiz} /> : <StarPlayers quiz={quiz} teams={teams} />}
+      </motion.div>
+    </AnimatePresence>
+  )
+}
+
+function QuizScreen({ quiz, teams }) {
   if (quiz.status === 'question') return <QuestionScreen quiz={quiz} />
-  if (quiz.status === 'reveal') return <RevealScreen quiz={quiz} />
-  if (quiz.status === 'finished') return <FinishedScreen quiz={quiz} />
+  if (quiz.status === 'reveal') return <RevealScreen quiz={quiz} teams={teams} />
+  if (quiz.status === 'finished') return <FinishedScreen quiz={quiz} teams={teams} />
   return (
     <div className="tv-center">
       <span className="tv-pill">
@@ -906,7 +1104,7 @@ export default function TvDisplay() {
   else if (screen === 'countdown') body = <Countdown game={game} />
   else if (screen === 'live') body = <LiveGame game={game} teams={teams} />
   else if (screen === 'results') body = <Results game={game} players={players} teams={teams} size={size} />
-  else if (screen === 'quiz') body = <QuizScreen quiz={quiz} />
+  else if (screen === 'quiz') body = <QuizScreen quiz={quiz} teams={teamsState.teams} />
   else if (screen === 'teams') body = <TeamStandings teams={teams} />
   else if (screen === 'quizboard') body = <QuizBoard rows={quizBoard} />
   else

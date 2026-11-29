@@ -180,6 +180,90 @@ export function quizStandings(answers, questionsById, countedIds, players = []) 
   return list
 }
 
+// Kahoot-style story of the run so far, for the TV leaderboard between questions:
+//   leaders   top 5 with rank movement since the previous question, points gained on the last one
+//             and their current streak
+//   streaks   players on 2+ correct in a row right now, longest first
+//   dropped   players whose rank got worse on the last question, biggest fall first
+//   stinkers  the worst runs (fewest points, most misses; an unanswered question counts as a miss),
+//             never anyone in the top 3
+//   bestStreak the longest run of correct answers anyone managed this quiz
+// `byPlayer` has the same per-player numbers for every participant (phones show their own).
+export function quizInsights(answers, questionsById, state, players = []) {
+  const counted = countedQuestionIds(state)
+  const now = quizStandings(answers, questionsById, counted, players)
+  const empty = { leaders: [], streaks: [], dropped: [], stinkers: [], bestStreak: null, byPlayer: new Map(), counted: counted.length }
+  if (counted.length === 0 || now.length === 0) return empty
+
+  const prevRank = new Map()
+  if (counted.length >= 2) {
+    for (const s of quizStandings(answers, questionsById, counted.slice(0, -1), players)) prevRank.set(s.player_id, s.rank)
+  }
+
+  // answers of this run on counted questions, by player then question
+  const countedSet = new Set(counted)
+  const given = new Map()
+  for (const a of answers || []) {
+    if (!countedSet.has(a.question_id)) continue
+    if (!given.has(a.player_id)) given.set(a.player_id, new Map())
+    given.get(a.player_id).set(a.question_id, a)
+  }
+  const lastId = counted[counted.length - 1]
+
+  const byPlayer = new Map()
+  for (const s of now) {
+    const mine = given.get(s.player_id) || new Map()
+    const right = (qid) => {
+      const a = mine.get(qid)
+      const q = lookup(questionsById, qid)
+      return !!(a && q && a.choice === q.correct_index)
+    }
+    let streak = 0
+    for (let i = counted.length - 1; i >= 0 && right(counted[i]); i--) streak++
+    let best = 0
+    let run = 0
+    for (const qid of counted) {
+      run = right(qid) ? run + 1 : 0
+      best = Math.max(best, run)
+    }
+    const prev = prevRank.get(s.player_id)
+    byPlayer.set(s.player_id, {
+      ...s,
+      streak,
+      bestStreak: best,
+      lastPoints: quizPoints(mine.get(lastId), lookup(questionsById, lastId)),
+      // positive = climbed, negative = fell, null = no previous question to compare with
+      move: prev ? prev - s.rank : null,
+      misses: counted.length - s.correct,
+    })
+  }
+
+  const all = now.map((s) => byPlayer.get(s.player_id))
+  const leaders = all.slice(0, 5)
+  const streaks = all
+    .filter((p) => p.streak >= 2)
+    .sort((a, b) => b.streak - a.streak || a.rank - b.rank)
+    .slice(0, 3)
+  const dropped = all
+    .filter((p) => p.move !== null && p.move < 0)
+    .sort((a, b) => a.move - b.move || a.rank - b.rank)
+    .slice(0, 3)
+  const stinkers = all
+    .filter((p) => p.rank > 3 && p.misses > 0)
+    .sort((a, b) => a.points - b.points || b.misses - a.misses || b.rank - a.rank)
+    .slice(0, 3)
+  const bestStreak = [...all].sort((a, b) => b.bestStreak - a.bestStreak || a.rank - b.rank)[0]
+  return {
+    leaders,
+    streaks,
+    dropped,
+    stinkers,
+    bestStreak: bestStreak && bestStreak.bestStreak >= 2 ? bestStreak : null,
+    byPlayer,
+    counted: counted.length,
+  }
+}
+
 // Players ranked by the total of their `scores` rows (the quiz is the only thing that writes
 // them). Standard competition ranking; players with 0 points are left out.
 export function rankScores(scoreRows, players = []) {

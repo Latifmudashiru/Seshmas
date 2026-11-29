@@ -17,7 +17,7 @@ import {
   submitAnswer,
   updateQuestion,
 } from './quizActions'
-import { countedQuestionIds, optionCounts, quizStandings, quizTeamStandings } from './quizLogic'
+import { countedQuestionIds, optionCounts, quizInsights, quizStandings, quizTeamStandings } from './quizLogic'
 
 const LIVE_POLL_MS = 5000 // quiz_state while a question/reveal is on screen
 const IDLE_POLL_MS = 15000 // safety net when realtime silently drops
@@ -205,6 +205,9 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const standings = quizStandings(answers, questionsById, counted, playerList)
   const myStanding = standings.find((s) => s.player_id === playerId) || null
   const teamStandings = quizTeamStandings(answers, questionsById, counted, playerList, teams || [])
+  // top 5 / streaks / drops / stinkers for the TV leaderboard; a guest's own line for their phone
+  const insights = useMemo(() => quizInsights(answers, questionsById, state, playerList), [answers, questionsById, state, playerList])
+  const myInsight = (playerId && insights.byPlayer.get(playerId)) || null
   const currentOptionCounts = useMemo(() => optionCounts(currentAnswers, currentQuestionId), [currentAnswers, currentQuestionId])
 
   const summary = useMemo(
@@ -321,6 +324,8 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     standings,
     myStanding,
     teamStandings,
+    insights,
+    myInsight,
     currentOptionCounts,
     isLive,
     summary,
