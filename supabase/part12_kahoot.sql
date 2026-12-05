@@ -34,16 +34,31 @@ begin
 end $$;
 
 -- KAHOOT QUESTIONS
--- Replace the placeholder row below with the 20 questions (one line each, keep the commas between
--- rows): (position, 'Question', array['A','B','C','D'], correct_index 0-3). Single quotes inside
--- text are doubled (''). The placeholder row has no question text, so it is skipped. Inserted
--- only while the Kahoot set has no questions, so running this file again never duplicates them.
--- Keep the same list in KAHOOT_SEED_QUESTIONS in src/quizLogic.js (used by the offline demo).
+-- 20 general-knowledge questions, easy (1-6) → medium (7-13) → hard (14-20). Inserted only while the
+-- Kahoot set has no questions, so running this again never duplicates them. Mirrors
+-- KAHOOT_SEED_QUESTIONS in src/quizLogic.js (used by the offline demo).
 insert into quiz_questions (quiz_set, position, prompt, options, correct_index, time_limit_s)
-select 'kahoot', v.position, v.prompt, v.options, v.correct_index, 20
+select 'kahoot', v.position, v.prompt, v.options, v.correct_index, v.time_limit_s
 from (values
-    (0, null::text, array['', '', '', ''], 0)
-    -- , (1, 'Second question?', array['Option A', 'Option B', 'Option C', 'Option D'], 2)
-) as v(position, prompt, options, correct_index)
-where v.prompt is not null
-  and not exists (select 1 from quiz_questions where quiz_set = 'kahoot');
+      (0, 'What is the capital city of Australia?', array['Sydney', 'Melbourne', 'Canberra', 'Perth'], 2, 15)
+    , (1, 'Which planet is known as the Red Planet?', array['Mars', 'Venus', 'Jupiter', 'Saturn'], 0, 15)
+    , (2, 'What is the official language of Brazil?', array['Spanish', 'French', 'Italian', 'Portuguese'], 3, 15)
+    , (3, 'Which fruit is the main ingredient in guacamole?', array['Lime', 'Avocado', 'Mango', 'Papaya'], 1, 15)
+    , (4, 'How many keys does a standard piano have?', array['76', '80', '88', '92'], 2, 15)
+    , (5, 'Who played Jack Dawson in the 1997 film Titanic?', array['Leonardo DiCaprio', 'Brad Pitt', 'Tom Cruise', 'Matt Damon'], 0, 15)
+    , (6, 'What is the chemical symbol for iron?', array['Ir', 'In', 'Ni', 'Fe'], 3, 20)
+    , (7, 'In which year was the Treaty of Versailles signed?', array['1914', '1919', '1923', '1945'], 1, 20)
+    , (8, 'In golf, what is a score of one stroke under par on a hole called?', array['Eagle', 'Bogey', 'Birdie', 'Albatross'], 2, 20)
+    , (9, 'Which author wrote the novel Pride and Prejudice?', array['Jane Austen', 'Charlotte Brontë', 'George Eliot', 'Mary Shelley'], 0, 20)
+    , (10, 'Who wrote the Beatles song Here Comes the Sun?', array['John Lennon', 'Paul McCartney', 'Ringo Starr', 'George Harrison'], 3, 20)
+    , (11, 'Which vitamin does the body make when bare skin is exposed to sunlight?', array['Vitamin C', 'Vitamin D', 'Vitamin A', 'Vitamin K'], 1, 20)
+    , (12, 'What is the capital city of Mongolia?', array['Ulaanbaatar', 'Astana', 'Bishkek', 'Tashkent'], 0, 20)
+    , (13, 'Which chemical element has atomic number 79?', array['Silver', 'Platinum', 'Gold', 'Mercury'], 2, 25)
+    , (14, 'In which year was the Battle of Hastings fought?', array['1055', '1066', '1087', '1215'], 1, 25)
+    , (15, 'Which composer wrote the ballet The Rite of Spring, premiered in Paris in 1913?', array['Sergei Rachmaninoff', 'Maurice Ravel', 'Claude Debussy', 'Igor Stravinsky'], 3, 25)
+    , (16, 'Who directed the 1968 science fiction film 2001: A Space Odyssey?', array['Stanley Kubrick', 'Ridley Scott', 'Steven Spielberg', 'Andrei Tarkovsky'], 0, 25)
+    , (17, 'Which is the only letter of the alphabet that does not appear in any US state name?', array['Q', 'Z', 'X', 'J'], 0, 25)
+    , (18, 'What is the capital city of Burkina Faso?', array['Bamako', 'Ouagadougou', 'Niamey', 'Lomé'], 1, 25)
+    , (19, 'Which country hosted and won the first FIFA World Cup, in 1930?', array['Brazil', 'Italy', 'Argentina', 'Uruguay'], 3, 25)
+) as v(position, prompt, options, correct_index, time_limit_s)
+where not exists (select 1 from quiz_questions where quiz_set = 'kahoot');

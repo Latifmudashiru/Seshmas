@@ -107,7 +107,28 @@ export const SEED_QUESTIONS = [
 // Kahoot starter questions (general knowledge). supabase/schema.sql PART 12 (and
 // supabase/part12_kahoot.sql) seed the exact same list into the 'kahoot' set: keep them in sync.
 // Same shape as SEED_QUESTIONS. Used by the offline demo and the editor's "Load sample questions".
-export const KAHOOT_SEED_QUESTIONS = []
+export const KAHOOT_SEED_QUESTIONS = [
+  { prompt: "What is the capital city of Australia?", options: ["Sydney","Melbourne","Canberra","Perth"], correct_index: 2, time_limit_s: 15 },
+  { prompt: "Which planet is known as the Red Planet?", options: ["Mars","Venus","Jupiter","Saturn"], correct_index: 0, time_limit_s: 15 },
+  { prompt: "What is the official language of Brazil?", options: ["Spanish","French","Italian","Portuguese"], correct_index: 3, time_limit_s: 15 },
+  { prompt: "Which fruit is the main ingredient in guacamole?", options: ["Lime","Avocado","Mango","Papaya"], correct_index: 1, time_limit_s: 15 },
+  { prompt: "How many keys does a standard piano have?", options: ["76","80","88","92"], correct_index: 2, time_limit_s: 15 },
+  { prompt: "Who played Jack Dawson in the 1997 film Titanic?", options: ["Leonardo DiCaprio","Brad Pitt","Tom Cruise","Matt Damon"], correct_index: 0, time_limit_s: 15 },
+  { prompt: "What is the chemical symbol for iron?", options: ["Ir","In","Ni","Fe"], correct_index: 3, time_limit_s: 20 },
+  { prompt: "In which year was the Treaty of Versailles signed?", options: ["1914","1919","1923","1945"], correct_index: 1, time_limit_s: 20 },
+  { prompt: "In golf, what is a score of one stroke under par on a hole called?", options: ["Eagle","Bogey","Birdie","Albatross"], correct_index: 2, time_limit_s: 20 },
+  { prompt: "Which author wrote the novel Pride and Prejudice?", options: ["Jane Austen","Charlotte Brontë","George Eliot","Mary Shelley"], correct_index: 0, time_limit_s: 20 },
+  { prompt: "Who wrote the Beatles song Here Comes the Sun?", options: ["John Lennon","Paul McCartney","Ringo Starr","George Harrison"], correct_index: 3, time_limit_s: 20 },
+  { prompt: "Which vitamin does the body make when bare skin is exposed to sunlight?", options: ["Vitamin C","Vitamin D","Vitamin A","Vitamin K"], correct_index: 1, time_limit_s: 20 },
+  { prompt: "What is the capital city of Mongolia?", options: ["Ulaanbaatar","Astana","Bishkek","Tashkent"], correct_index: 0, time_limit_s: 20 },
+  { prompt: "Which chemical element has atomic number 79?", options: ["Silver","Platinum","Gold","Mercury"], correct_index: 2, time_limit_s: 25 },
+  { prompt: "In which year was the Battle of Hastings fought?", options: ["1055","1066","1087","1215"], correct_index: 1, time_limit_s: 25 },
+  { prompt: "Which composer wrote the ballet The Rite of Spring, premiered in Paris in 1913?", options: ["Sergei Rachmaninoff","Maurice Ravel","Claude Debussy","Igor Stravinsky"], correct_index: 3, time_limit_s: 25 },
+  { prompt: "Who directed the 1968 science fiction film 2001: A Space Odyssey?", options: ["Stanley Kubrick","Ridley Scott","Steven Spielberg","Andrei Tarkovsky"], correct_index: 0, time_limit_s: 25 },
+  { prompt: "Which is the only letter of the alphabet that does not appear in any US state name?", options: ["Q","Z","X","J"], correct_index: 0, time_limit_s: 25 },
+  { prompt: "What is the capital city of Burkina Faso?", options: ["Bamako","Ouagadougou","Niamey","Lomé"], correct_index: 1, time_limit_s: 25 },
+  { prompt: "Which country hosted and won the first FIFA World Cup, in 1930?", options: ["Brazil","Italy","Argentina","Uruguay"], correct_index: 3, time_limit_s: 25 },
+]
 
 // The two question sets. 'sesh' is the Christmas Sesh Quiz, 'kahoot' is every player for themselves.
 export const QUIZ_SET_SESH = 'sesh'
