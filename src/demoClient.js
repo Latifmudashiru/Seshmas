@@ -3,10 +3,11 @@
 // It also mimics the bits of Postgres the app relies on: unique constraints, not-null/check/FK
 // errors (with real SQLSTATE codes) and "on delete" cascades.
 import { uuid } from './uuid.js'
-import { SEED_QUESTIONS } from './quizLogic.js'
+import { KAHOOT_SEED_QUESTIONS, SEED_QUESTIONS } from './quizLogic.js'
 
 const PREFIX = 'seshmas_demo_'
 const PLAYER_KEY = 'seshmas_player_id'
+const KAHOOT_ADDED_KEY = 'seshmas_demo_kahoot_game_added' // old demo storage gets the Kahoot game once
 const TABLES = [
   'players',
   'scores',
@@ -28,9 +29,11 @@ const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz']
 // admin side can be tried offline. Real deployments set players.is_admin in the database instead.
 const DEMO_ADMIN_NAME = 'latif'
 
-// The party games seeded on first load (same list as the schema's PART 5).
+// The party games seeded on first load (same list as the schema's PART 5 and PART 12).
+const KAHOOT_GAME = { title: 'Kahoot', description: 'General knowledge — every player for themselves', kind: 'quiz', quiz_set: 'kahoot' }
 const SEED_GAMES = [
-  { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz' },
+  { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz', quiz_set: 'sesh' },
+  KAHOOT_GAME,
   { title: 'Beer Pong & Cup Flip', description: 'Team duel at the table', kind: 'party' },
   { title: 'Blind Christmas Drink Tasting', description: 'Guess the Christmas mixes without looking', kind: 'party' },
   { title: 'Dance-Off & Musical Chairs', description: 'Judged live by PGLA', kind: 'party' },
@@ -175,19 +178,24 @@ function ensureTables() {
   }
 
   // Only seed when the table has never existed: an emptied [] stays empty.
-  if (load('quiz_questions') === null) {
-    save(
-      'quiz_questions',
-      SEED_QUESTIONS.map((q, i) => ({
-        id: uuid(),
-        position: i,
-        prompt: q.prompt,
-        options: [...q.options],
-        correct_index: q.correct_index,
-        time_limit_s: q.time_limit_s,
-        created_at: new Date(now + i).toISOString(),
-      })),
-    )
+  const seedRows = (list, quizSet, offset) =>
+    list.map((q, i) => ({
+      id: uuid(),
+      quiz_set: quizSet,
+      position: i,
+      prompt: q.prompt,
+      options: [...q.options],
+      correct_index: q.correct_index,
+      time_limit_s: q.time_limit_s,
+      created_at: new Date(now + offset + i).toISOString(),
+    }))
+  const existingQuestions = load('quiz_questions')
+  if (existingQuestions === null) {
+    save('quiz_questions', [...seedRows(SEED_QUESTIONS, 'sesh', 0), ...seedRows(KAHOOT_SEED_QUESTIONS, 'kahoot', 1000)])
+  } else if (existingQuestions.some((q) => q.quiz_set === undefined)) {
+    // quiz_set (new column): older questions are Sesh Quiz; the Kahoot starters are added once
+    const fixed = existingQuestions.map((q) => (q.quiz_set === undefined ? { ...q, quiz_set: 'sesh' } : q))
+    save('quiz_questions', [...fixed, ...seedRows(KAHOOT_SEED_QUESTIONS, 'kahoot', 1000)])
   }
 
   const qs = load('quiz_state')
@@ -201,10 +209,13 @@ function ensureTables() {
         question_number: 0,
         current_question_id: null,
         started_at: null,
+        quiz_set: 'sesh',
         version: 0,
         updated_at: new Date(now).toISOString(),
       },
     ])
+  } else if (qs.some((r) => r.quiz_set === undefined)) {
+    save('quiz_state', qs.map((r) => (r.quiz_set === undefined ? { ...r, quiz_set: 'sesh' } : r)))
   }
 
   if (load('quiz_answers') === null) save('quiz_answers', [])
@@ -227,10 +238,37 @@ function ensureTables() {
         title: g.title,
         description: g.description,
         kind: g.kind,
+        quiz_set: g.quiz_set ?? null,
         active: true,
         created_at: new Date(now + i).toISOString(),
       })),
     )
+  } else {
+    // games.quiz_set (new column): backfill, and add the Kahoot game right after Sesh Quiz (once)
+    let games = load('games')
+    if (games.some((g) => g.quiz_set === undefined)) {
+      games = games.map((g) => (g.quiz_set !== undefined ? g : { ...g, quiz_set: g.title === 'Sesh Quiz' ? 'sesh' : null }))
+      save('games', games)
+    }
+    let added = false
+    try {
+      added = localStorage.getItem(KAHOOT_ADDED_KEY) === '1'
+    } catch {
+      added = true
+    }
+    if (!added && !games.some((g) => g.title === KAHOOT_GAME.title)) {
+      const sesh = games.find((g) => g.title === 'Sesh Quiz')
+      const at = sesh ? (sesh.position ?? 0) + 1 : games.reduce((m, g) => Math.max(m, g.position ?? 0), -1) + 1
+      save('games', [
+        ...games.map((g) => (sesh && (g.position ?? 0) >= at ? { ...g, position: (g.position ?? 0) + 1 } : g)),
+        { id: uuid(), position: at, ...KAHOOT_GAME, active: true, created_at: new Date(now).toISOString() },
+      ])
+    }
+    try {
+      localStorage.setItem(KAHOOT_ADDED_KEY, '1')
+    } catch {
+      // ignore
+    }
   }
   const gs = load('game_state')
   if (!gs || !gs.length) save('game_state', [newGameState(new Date(now).toISOString())])
@@ -290,7 +328,7 @@ function rowDefaults(table) {
     case 'scores':
       return { id: uuid(), created_at: now, note: null, award_key: null }
     case 'quiz_questions':
-      return { id: uuid(), created_at: now, position: 0, time_limit_s: 20 }
+      return { id: uuid(), created_at: now, position: 0, time_limit_s: 20, quiz_set: 'sesh' }
     case 'quiz_state':
       return {
         id: 1,
@@ -300,11 +338,12 @@ function rowDefaults(table) {
         question_number: 0,
         current_question_id: null,
         started_at: null,
+        quiz_set: 'sesh',
         version: 0,
         updated_at: now,
       }
     case 'games':
-      return { id: uuid(), created_at: now, position: 0, description: null, kind: 'party', active: true }
+      return { id: uuid(), created_at: now, position: 0, description: null, kind: 'party', quiz_set: null, active: true }
     case 'game_state':
       return newGameState(now)
     case 'game_rounds':

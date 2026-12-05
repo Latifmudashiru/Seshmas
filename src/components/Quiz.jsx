@@ -4,6 +4,7 @@ import { useQuestionClock } from '../useQuestionClock'
 import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
 import Podium from './Podium'
+import QuizSetToggle from './QuizSetToggle'
 import { playerPodiumEntries } from '../podiumData'
 import { IconBack, IconCheck, IconFlame } from './Icons'
 
@@ -112,6 +113,47 @@ function PlayerRows({ rows, onOpenProfile }) {
   ))
 }
 
+// Kahoot finale: which team wins the team point. Admins also see the high scorers with their points.
+function KahootFinale({ quiz, isAdmin, onOpenProfile }) {
+  const { kahootResult: r, teamStandings, myStanding } = quiz
+  if (!r) return null
+  const teamOf = new Map(teamStandings.map((t) => [t.team_id, t]))
+  const winners = r.winners.map((w) => ({ ...w, team: teamOf.get(w.team_id) })).filter((w) => w.team)
+  const count = winners[0]?.count || 0
+  const names = winners.map((w, i) => (
+    <span key={w.team_id}>
+      {i > 0 && (i === winners.length - 1 ? ' and ' : ', ')}
+      <strong style={{ color: w.team.color }}>
+        <TeamSymbol team={w.team} />
+        {w.team.name}
+      </strong>
+    </span>
+  ))
+  const meHigh = !isAdmin && !!myStanding && r.highScorers.some((h) => h.player_id === myStanding.player_id)
+  return (
+    <div className="quiz-standings luxury-card">
+      <div className="section-title-row">
+        <h2 className="dash-section-title">Team point</h2>
+        <span className="section-caption-tag">MOST HIGH SCORERS</span>
+      </div>
+      {winners.length === 0 ? (
+        <p className="quiz-muted">No team had a high scorer, so nobody wins the point.</p>
+      ) : (
+        <p className="quiz-kahoot-win">
+          {names} {winners.length > 1 ? 'both' : ''} win the point — {plural(count, 'high scorer', 'high scorers')}
+        </p>
+      )}
+      {meHigh && <p className="quiz-muted">You were one of the high scorers.</p>}
+      {isAdmin && r.highScorers.length > 0 && (
+        <>
+          <p className="quiz-muted">High scorers: the top {r.size} of {r.answered} players.</p>
+          <PlayerRows rows={r.highScorers} onOpenProfile={onOpenProfile} />
+        </>
+      )}
+    </div>
+  )
+}
+
 // A guest's OWN quiz numbers, never anybody else's.
 function OwnResult({ standing, insight, label }) {
   if (!standing) return null
@@ -146,17 +188,22 @@ function IdleView({ quiz, isAdmin, onOpenEditor, notify }) {
   return (
     <div className="quiz-hero luxury-card">
       <span className="brand-presents-text">PGLA PRESENTS</span>
-      <h1 className="quiz-hero-title">Sesh Quiz</h1>
+      <h1 className="quiz-hero-title">{quiz.quizTitle}</h1>
       <p className="quiz-hero-text">
-        {isAdmin
-          ? 'Live trivia on your phone. Correct answers score 5 points plus up to 5 for speed, added to the player and to their team.'
-          : 'Live trivia on your phone. Answer right and answer fast.'}
+        {quiz.isKahoot
+          ? isAdmin
+            ? 'General knowledge, every player for themselves. Correct answers score 5 points plus up to 5 for speed. When it ends, the team with the most high scorers wins a team point.'
+            : 'General knowledge, every player for themselves. Answer right and answer fast.'
+          : isAdmin
+            ? 'Live trivia on your phone. Correct answers score 5 points plus up to 5 for speed, added to the player and to their team.'
+            : 'Live trivia on your phone. Answer right and answer fast.'}
       </p>
       {isAdmin ? (
         <div className="quiz-hero-actions">
+          <QuizSetToggle value={quiz.selectedSet} onChange={quiz.setSelectedSet} disabled={busy} />
           <p className="quiz-count">{plural(n, 'question', 'questions')} ready</p>
           <button type="button" className="btn-luxury-gold" onClick={handleStart} disabled={busy || n === 0}>
-            Start Sesh Quiz
+            Start {quiz.quizTitle}
           </button>
           <button type="button" className="btn-luxury-outline quiz-btn-block" onClick={onOpenEditor}>
             Edit questions
@@ -371,17 +418,19 @@ function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
 
       {isAdmin && (
         <>
-          <div className="quiz-standings luxury-card">
-            <div className="section-title-row">
-              <h2 className="dash-section-title">Team standings</h2>
-              <span className="section-caption-tag">SO FAR</span>
+          {!quiz.isKahoot && (
+            <div className="quiz-standings luxury-card">
+              <div className="section-title-row">
+                <h2 className="dash-section-title">Team standings</h2>
+                <span className="section-caption-tag">SO FAR</span>
+              </div>
+              {teamStandings.length === 0 || teamStandings.every((t) => t.points === 0) ? (
+                <p className="quiz-muted">No points yet.</p>
+              ) : (
+                <TeamRows rows={teamStandings} />
+              )}
             </div>
-            {teamStandings.length === 0 || teamStandings.every((t) => t.points === 0) ? (
-              <p className="quiz-muted">No points yet.</p>
-            ) : (
-              <TeamRows rows={teamStandings} />
-            )}
-          </div>
+          )}
           <div className="quiz-standings luxury-card">
             <div className="section-title-row">
               <h2 className="dash-section-title">Top players</h2>
@@ -418,7 +467,7 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
   return (
     <>
       <div className="quiz-final-head">
-        <span className="brand-presents-text">SESH QUIZ</span>
+        <span className="brand-presents-text">{quiz.quizTitle.toUpperCase()}</span>
         <h1 className="quiz-hero-title">{isAdmin ? 'Final results' : 'Quiz finished'}</h1>
         {runQuestionCount > 0 && (
           <p className="quiz-muted">
@@ -440,6 +489,7 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
       {!isAdmin ? (
         <>
           <OwnResult standing={myStanding} insight={quiz.myInsight} label="Your result" />
+          {quiz.isKahoot && <KahootFinale quiz={quiz} isAdmin={false} />}
           <div className="quiz-card luxury-card">
             <p className="quiz-muted">Thanks for playing! The admins will take it from here.</p>
           </div>
@@ -450,13 +500,17 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
         </div>
       ) : (
         <>
-          <div className="quiz-standings luxury-card">
-            <div className="section-title-row">
-              <h2 className="dash-section-title">Team standings</h2>
-              <span className="section-caption-tag">THIS QUIZ</span>
+          {quiz.isKahoot ? (
+            <KahootFinale quiz={quiz} isAdmin onOpenProfile={onOpenProfile} />
+          ) : (
+            <div className="quiz-standings luxury-card">
+              <div className="section-title-row">
+                <h2 className="dash-section-title">Team standings</h2>
+                <span className="section-caption-tag">THIS QUIZ</span>
+              </div>
+              <TeamRows rows={teamStandings} />
             </div>
-            <TeamRows rows={teamStandings} />
-          </div>
+          )}
 
           {standings.length > 3 && (
             <div className="quiz-standings luxury-card">
@@ -470,7 +524,13 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
         </>
       )}
 
-      {isAdmin && <p className="quiz-note quiz-center">Quiz points were added to each player and their team.</p>}
+      {isAdmin && (
+        <p className="quiz-note quiz-center">
+          {quiz.isKahoot
+            ? 'Points were added to each player. The winning team got the team point.'
+            : 'Quiz points were added to each player and their team.'}
+        </p>
+      )}
 
       {isAdmin && (
         <div className="quiz-host-controls">
@@ -519,7 +579,7 @@ export default function Quiz({ quiz, isAdmin, onBack, onOpenEditor, onOpenProfil
   if (!loaded) {
     body = (
       <p className="quiz-muted quiz-center" role="status">
-        Loading Sesh Quiz...
+        Loading {quiz.quizTitle}...
       </p>
     )
   } else if (!available) {
@@ -528,7 +588,7 @@ export default function Quiz({ quiz, isAdmin, onBack, onOpenEditor, onOpenProfil
         <p className="quiz-muted">
           {isAdmin
             ? 'The quiz tables are missing. Run PART 4 of supabase/schema.sql in Supabase, then reload.'
-            : "Sesh Quiz isn't ready yet. Check back soon."}
+            : `${quiz.quizTitle} isn't ready yet. Check back soon.`}
         </p>
       </div>
     )
@@ -560,7 +620,7 @@ export default function Quiz({ quiz, isAdmin, onBack, onOpenEditor, onOpenProfil
             <IconBack size={22} />
           </button>
         )}
-        <span className="overlay-title">Sesh Quiz</span>
+        <span className="overlay-title">{quiz.quizTitle}</span>
         <div className="quiz-head-slot">{isAdmin && <span className="quiz-host-tag">ADMIN</span>}</div>
       </header>
 

@@ -60,10 +60,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     if (quizStartedFor.current === roundId) return
     quizStartedFor.current = roundId
     // On an error (e.g. no questions yet) we don't retry: the admin starts it from the Quiz section.
-    quizActions.start().then((res) => {
+    quizActions.start(game.quizSet || 'sesh').then((res) => {
       if (res?.skipped) quizStartedFor.current = null
     })
-  }, [isAdmin, game.status, game.kind, roundId, quizAvailable, quizStatus, quizActions])
+  }, [isAdmin, game.status, game.kind, game.quizSet, roundId, quizAvailable, quizStatus, quizActions])
 
   useEffect(() => {
     window.history.replaceState({ view: firstView.current, depth: 0 }, '', window.location.pathname)

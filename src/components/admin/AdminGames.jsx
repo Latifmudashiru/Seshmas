@@ -5,9 +5,10 @@ import { COUNTDOWN_MAX_S, COUNTDOWN_MIN_S, clampCountdown } from '../../gameLogi
 import Avatar from '../Avatar'
 import DrinkerPanel from './DrinkerPanel'
 import { preGamePhase, useNextGameClock } from '../../useNextGameClock'
-import { quizStatusLine } from '../../quizLogic'
+import { QUIZ_SETS, quizSetTitle, quizStatusLine } from '../../quizLogic'
 
-const KIND_LABEL = { party: 'Party game', quiz: 'Sesh Quiz' }
+const KIND_LABEL = { party: 'Party game', quiz: 'Quiz game' }
+const kindLabel = (g) => (g.kind === 'quiz' ? quizSetTitle(g.quiz_set || 'sesh') : KIND_LABEL[g.kind] || g.kind)
 
 // ---------- small form for adding / editing a game ----------
 
@@ -56,9 +57,25 @@ function GameForm({ initial, onSave, onCancel, submitLabel }) {
           onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
         >
           <option value="party">Party game (played in the room)</option>
-          <option value="quiz">Sesh Quiz (on every phone)</option>
+          <option value="quiz">Quiz (on every phone)</option>
         </select>
       </label>
+      {draft.kind === 'quiz' && (
+        <label className="admin-field">
+          <span>Questions</span>
+          <select
+            className="admin-select"
+            value={draft.quiz_set || 'sesh'}
+            onChange={(e) => setDraft({ ...draft, quiz_set: e.target.value })}
+          >
+            {QUIZ_SETS.map((set) => (
+              <option key={set} value={set}>
+                {quizSetTitle(set)} questions
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {error && (
         <div className="join-error-banner" role="alert">
           {error}
@@ -128,7 +145,7 @@ function GameRow({ g, i, editing, played, upNext, running, onEdit, onDelete, onD
                 <span className="admin-game-num">{String(i + 1).padStart(2, '0')}</span> {g.title}
               </strong>
               <span className="admin-sub">
-                {KIND_LABEL[g.kind] || g.kind}
+                {kindLabel(g)}
                 {played && ' · played'}
                 {upNext && ' · up next'}
               </span>
@@ -231,7 +248,7 @@ function GamesEditor({ game, notify }) {
             onDragEnd={saveOrder}
           >
             <GameForm
-              initial={{ title: g.title, description: g.description || '', kind: g.kind, active: true }}
+              initial={{ title: g.title, description: g.description || '', kind: g.kind, quiz_set: g.quiz_set || 'sesh', active: true }}
               onSave={(draft) => save(g.id, draft)}
               onCancel={() => setEditingId(null)}
               submitLabel="Save game"
@@ -308,7 +325,7 @@ function NextUp({ game, notify }) {
                   {g.title}
                   {nextGame?.id === g.id ? ' · UP NEXT' : saving === g.id ? ' · saving...' : ''}
                 </strong>
-                <span>{g.description || KIND_LABEL[g.kind]}</span>
+                <span>{g.description || kindLabel(g)}</span>
               </button>
             ))}
           </div>
@@ -332,7 +349,7 @@ function NextUp({ game, notify }) {
               <button type="button" className="btn-luxury-gold" onClick={startNow} disabled={busy || !!saving}>
                 {busy ? 'Starting...' : `Start ${upNext.title} now`}
               </button>
-              {upNext.kind === 'quiz' && <p className="host-note">The Sesh Quiz starts by itself when the countdown hits 0.</p>}
+              {upNext.kind === 'quiz' && <p className="host-note">The quiz starts by itself when the countdown hits 0.</p>}
             </div>
           )}
         </>
@@ -441,7 +458,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
       {kind === 'quiz' && (
         <div className="host-card luxury-card">
           <div className="section-title-row">
-            <h2 className="dash-section-title">Sesh Quiz</h2>
+            <h2 className="dash-section-title">{quiz?.quizTitle || 'Sesh Quiz'}</h2>
           </div>
           <p className="host-quiz-status">{quizStatusLine(quiz?.summary)}</p>
           <button type="button" className="btn-luxury-gold" onClick={onOpenQuiz}>
@@ -677,7 +694,7 @@ function TvStatus({ game, quiz, teams, notify, onCancel }) {
     now = `Countdown · ${Math.max(0, secondsLeft)}`
     next = `${title} reveal, then the dedicated drinkers`
   } else if (status === 'live' && kind === 'quiz') {
-    now = 'Sesh Quiz'
+    now = title || 'Quiz'
     next = 'Results, when you end the round'
   } else if (status === 'live') {
     const liveAt = Date.parse(game.state?.started_at || '') + (Number(game.state?.countdown_s) || 0) * 1000
@@ -696,7 +713,7 @@ function TvStatus({ game, quiz, teams, notify, onCancel }) {
     now = `Results · ${title}`
     next = 'Lobby, when you go back to the lobby'
   } else if (quizOn) {
-    now = 'Sesh Quiz'
+    now = quiz.quizTitle || 'Sesh Quiz'
     next = 'Follows the quiz'
   } else if (phase === 'count') {
     now = `Next game in ${Math.max(1, Math.ceil(left / 1000))}`

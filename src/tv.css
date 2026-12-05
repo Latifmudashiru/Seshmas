@@ -1672,3 +1672,12 @@
   width: 100%;
   margin: 0 auto;
 }
+
+/* Kahoot finale: high scorers in two columns under the winning team */
+.tv-kahoot-hs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 1) calc(var(--u) * 5);
+  width: min(100%, calc(var(--u) * 100));
+  text-align: left;
+}

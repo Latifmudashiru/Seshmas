@@ -7,10 +7,21 @@ import { uuid } from './uuid.js'
 import {
   awardKey,
   awardNote,
+  countedQuestionIds,
+  inQuizSet,
+  kahootAwardKey,
+  kahootTeamWinners,
   normalizeQuestion,
   quizPoints,
+  quizStandings,
+  setOf,
   sortQuestions,
   validateQuestion,
+  KAHOOT_AWARD_NOTE,
+  KAHOOT_SEED_QUESTIONS,
+  KAHOOT_TEAM_POINTS,
+  QUIZ_SET_KAHOOT,
+  QUIZ_SET_SESH,
   SEED_QUESTIONS,
 } from './quizLogic.js'
 
@@ -65,22 +76,30 @@ async function cas(client, state, patch) {
   return { error: null, applied: Array.isArray(data) && data.length > 0 }
 }
 
-export async function startQuiz(client, state, questions) {
+// A run snapshots only the questions of ONE set ('sesh' or 'kahoot', by position) and records the
+// set on quiz_state so every phone and the TV know which mode is running.
+export async function startQuiz(client, state, questions, quizSet = QUIZ_SET_SESH) {
   try {
     if (!state || (state.status !== 'idle' && state.status !== 'finished')) {
       return { error: null, applied: false, runId: null }
     }
-    const ids = sortQuestions(questions || []).filter((q) => !validateQuestion(q)).map((q) => q.id)
+    const set = quizSet || QUIZ_SET_SESH
+    const ids = sortQuestions(inQuizSet(questions, set))
+      .filter((q) => !validateQuestion(q))
+      .map((q) => q.id)
     if (!ids.length) return { error: 'Add at least one question first.', applied: false, runId: null }
     const runId = uuid()
-    const res = await cas(client, state, {
+    const patch = {
       status: 'question',
       run_id: runId,
       question_ids: ids,
       question_number: 1,
       current_question_id: ids[0],
       started_at: new Date().toISOString(),
-    })
+    }
+    // Only write quiz_set when it matters, so a Sesh Quiz still starts if PART 12 has not been run yet.
+    if (set !== QUIZ_SET_SESH || setOf(state) !== QUIZ_SET_SESH) patch.quiz_set = set
+    const res = await cas(client, state, patch)
     return { error: res.error, applied: res.applied, runId: res.applied ? runId : null }
   } catch (e) {
     return { error: msg(e), applied: false, runId: null }
@@ -91,7 +110,9 @@ export async function startQuiz(client, state, questions) {
 // (team_scores). A player without a team still gets their individual points; the team row is
 // skipped. Idempotent: both tables have a unique award_key (run + question + player), so a
 // repeated call inserts nothing new (and a half-finished earlier call gets completed).
-export async function awardQuestion(client, { runId, questionId, questionNumber, question }) {
+// Kahoot runs (quizSet 'kahoot') only write the individual scores: their team point is awarded
+// once when the run finishes (awardKahootTeam).
+export async function awardQuestion(client, { runId, questionId, questionNumber, question, quizSet }) {
   try {
     if (!runId || !questionId || !question) return { error: null, awarded: 0 }
     const { data, error } = await client
@@ -111,6 +132,7 @@ export async function awardQuestion(client, { runId, questionId, questionNumber,
     }))
     const res = await client.from('scores').upsert(own, { onConflict: 'award_key', ignoreDuplicates: true })
     if (res.error) return { error: msg(res.error), awarded: 0 }
+    if (quizSet === QUIZ_SET_KAHOOT) return { error: null, awarded: own.length }
 
     const who = await client
       .from('players')
@@ -142,7 +164,61 @@ function awardCurrent(client, state, questionsById) {
     questionId: state.current_question_id,
     questionNumber: state.question_number,
     question: lookup(questionsById, state.current_question_id),
+    quizSet: setOf(state),
   })
+}
+
+// Kahoot finale: ONE team point for the team with the most high scorers (see kahootTeamWinners).
+// Reads the finished run fresh from the database, so it works for any caller (finish, end early,
+// back to lobby). Idempotent: team_scores.award_key is 'kahoot:<run>:team:<team>', so a repeated
+// call inserts nothing new. Does nothing unless the run is a finished Kahoot run.
+export async function awardKahootTeam(client, questionsById) {
+  try {
+    const st = await fetchQuizState(client)
+    if (st.error) return { error: st.error, awarded: 0 }
+    const state = st.data
+    if (!state || state.status !== 'finished' || !state.run_id || setOf(state) !== QUIZ_SET_KAHOOT) {
+      return { error: null, awarded: 0 }
+    }
+    const counted = countedQuestionIds(state)
+    if (!counted.length) return { error: null, awarded: 0 }
+
+    let byId = questionsById
+    if (!hasEntries(byId)) {
+      const q = await fetchQuestions(client)
+      if (q.error) return { error: q.error, awarded: 0 }
+      byId = new Map(q.data.map((x) => [x.id, x]))
+    }
+    const ans = await fetchAnswers(client, state.run_id)
+    if (ans.error) return { error: ans.error, awarded: 0 }
+    const totals = quizStandings(ans.data, byId, counted, []).map((s) => ({ player_id: s.player_id, points: s.points }))
+    if (!totals.length) return { error: null, awarded: 0 }
+
+    // no selfies: only the columns the ranking needs
+    const who = await client.from('players').select('id,name,team_id').in('id', totals.map((t) => t.player_id))
+    if (who.error) return { error: msg(who.error), awarded: 0 }
+    const { winners } = kahootTeamWinners(who.data || [], totals)
+    if (!winners.length) return { error: null, awarded: 0 }
+
+    const rows = winners.map((w) => ({
+      team_id: w.team_id,
+      points: KAHOOT_TEAM_POINTS,
+      note: KAHOOT_AWARD_NOTE,
+      award_key: kahootAwardKey(state.run_id, w.team_id),
+    }))
+    const res = await client.from('team_scores').upsert(rows, { onConflict: 'award_key', ignoreDuplicates: true })
+    if (res.error) return { error: msg(res.error), awarded: 0 }
+    return { error: null, awarded: rows.length }
+  } catch (e) {
+    return { error: msg(e), awarded: 0 }
+  }
+}
+
+// After a transition that finished the quiz: hand out the Kahoot team point (a no-op otherwise).
+async function settle(res, client, questionsById) {
+  if (res.error || !res.applied) return res
+  const team = await awardKahootTeam(client, questionsById)
+  return team.error ? { ...res, error: team.error } : res
 }
 
 export async function revealQuestion(client, state, questionsById) {
@@ -185,7 +261,8 @@ export async function nextQuestion(client, state, questionsById) {
           current_question_id: ids[nextIdx],
           started_at: new Date().toISOString(),
         })
-    return { error: res.error, applied: res.applied, finished: isLast && res.applied }
+    const settled = isLast ? await settle(res, client, questionsById) : res
+    return { error: settled.error, applied: settled.applied, finished: isLast && settled.applied }
   } catch (e) {
     return { error: msg(e), applied: false, finished: false }
   }
@@ -197,7 +274,7 @@ export async function endQuiz(client, state, questionsById) {
     if (state.status === 'reveal') {
       const award = await awardCurrent(client, state, questionsById)
       if (award.error) return { error: award.error, applied: false }
-      return await cas(client, state, { status: 'finished', started_at: null })
+      return await settle(await cas(client, state, { status: 'finished', started_at: null }), client, questionsById)
     }
     if (state.status === 'question') {
       // The live (unrevealed) question does not count and is not awarded.
@@ -206,12 +283,13 @@ export async function endQuiz(client, state, questionsById) {
       // Only point at the previous question if it still exists (FK to quiz_questions).
       const prevId = ids[n - 2]
       const prevExists = prevId != null && (!hasEntries(questionsById) || lookup(questionsById, prevId) !== undefined)
-      return await cas(client, state, {
+      const res = await cas(client, state, {
         status: 'finished',
         question_number: n - 1,
         current_question_id: prevExists ? prevId : null,
         started_at: null,
       })
+      return await settle(res, client, questionsById)
     }
     return { error: null, applied: false }
   } catch (e) {
@@ -219,8 +297,13 @@ export async function endQuiz(client, state, questionsById) {
   }
 }
 
-export async function resetQuiz(client, state) {
+export async function resetQuiz(client, state, questionsById) {
   try {
+    // safety net: if finishing could not write the Kahoot team point, it is written now (idempotent)
+    if (state && state.status === 'finished') {
+      const team = await awardKahootTeam(client, questionsById)
+      if (team.error) return { error: team.error, applied: false }
+    }
     return await cas(client, state, {
       status: 'idle',
       run_id: null,
@@ -260,11 +343,14 @@ export async function submitAnswer(client, { runId, questionId, playerId, choice
 
 const nextPosition = (questions) => (questions && questions.length ? Math.max(...questions.map((q) => q.position ?? 0)) + 1 : 0)
 
-export async function addQuestion(client, input, questions) {
+// New questions go into `quizSet` ('sesh' by default). quiz_set is only sent for other sets, so
+// Sesh Quiz editing keeps working before PART 12 has been run.
+export async function addQuestion(client, input, questions, quizSet = QUIZ_SET_SESH) {
   try {
     const bad = validateQuestion(input)
     if (bad) return { error: bad, data: null }
-    const row = { ...normalizeQuestion(input), position: nextPosition(questions) }
+    const row = { ...normalizeQuestion(input), position: nextPosition(inQuizSet(questions, quizSet)) }
+    if (quizSet && quizSet !== QUIZ_SET_SESH) row.quiz_set = quizSet
     const { data, error } = await client.from('quiz_questions').insert(row).select().single()
     return { error: msg(error), data: data ?? null }
   } catch (e) {
@@ -292,10 +378,17 @@ export async function deleteQuestion(client, id) {
   }
 }
 
-export async function loadSampleQuestions(client, questions) {
+export async function loadSampleQuestions(client, questions, quizSet = QUIZ_SET_SESH) {
   try {
-    const start = nextPosition(questions)
-    const rows = SEED_QUESTIONS.map((q, i) => ({ ...q, options: [...q.options], position: start + i }))
+    const seed = quizSet === QUIZ_SET_KAHOOT ? KAHOOT_SEED_QUESTIONS : SEED_QUESTIONS
+    if (!seed.length) return { error: 'There are no sample questions for this set.' }
+    const start = nextPosition(inQuizSet(questions, quizSet))
+    const rows = seed.map((q, i) => ({
+      ...q,
+      options: [...q.options],
+      position: start + i,
+      ...(quizSet && quizSet !== QUIZ_SET_SESH ? { quiz_set: quizSet } : {}),
+    }))
     const { error } = await client.from('quiz_questions').insert(rows)
     return { error: msg(error) }
   } catch (e) {

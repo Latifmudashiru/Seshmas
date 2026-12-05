@@ -104,6 +104,26 @@ export const SEED_QUESTIONS = [
   },
 ]
 
+// Kahoot starter questions (general knowledge). supabase/schema.sql PART 12 (and
+// supabase/part12_kahoot.sql) seed the exact same list into the 'kahoot' set: keep them in sync.
+// Same shape as SEED_QUESTIONS. Used by the offline demo and the editor's "Load sample questions".
+export const KAHOOT_SEED_QUESTIONS = []
+
+// The two question sets. 'sesh' is the Christmas Sesh Quiz, 'kahoot' is every player for themselves.
+export const QUIZ_SET_SESH = 'sesh'
+export const QUIZ_SET_KAHOOT = 'kahoot'
+export const QUIZ_SETS = [QUIZ_SET_SESH, QUIZ_SET_KAHOOT]
+export const QUIZ_SET_TITLES = { sesh: 'Sesh Quiz', kahoot: 'Kahoot' }
+
+// Rows from before PART 12 have no quiz_set: they are Sesh Quiz.
+export const setOf = (row) => (row && row.quiz_set) || QUIZ_SET_SESH
+export const quizSetTitle = (set) => QUIZ_SET_TITLES[set] || QUIZ_SET_TITLES.sesh
+export const inQuizSet = (list, set) => (list || []).filter((q) => setOf(q) === (set || QUIZ_SET_SESH))
+
+// What the winning team of a Kahoot run gets: the same as a normal party round win. Round wins
+// carry no fixed amount (the admin types it in per game), so this is the smallest point there is.
+export const KAHOOT_TEAM_POINTS = 1
+
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
 
 // Points for one answer: 0 for no/wrong answer, else 5 + a 0-5 speed bonus (linear on time left).
@@ -318,6 +338,63 @@ export function optionCounts(answers, questionId) {
 // awarding the same answer twice is silently skipped.
 export const awardKey = (runId, questionId, playerId) => `quiz:${runId}:${questionId}:${playerId}`
 export const awardNote = (n) => `Sesh Quiz · Q${n}`
+
+// Kahoot: ONE team point per run, written to team_scores when the run finishes.
+export const kahootAwardKey = (runId, teamId) => `kahoot:${runId}:team:${teamId}`
+export const KAHOOT_AWARD_NOTE = 'Kahoot — most high scorers'
+
+// How many players count as "high scorers" out of `answered` players: the top third, rounded up,
+// at least 3, never more than the number of players.
+export function kahootHighScorerCount(answered) {
+  const n = Math.max(0, Math.floor(Number(answered) || 0))
+  return n === 0 ? 0 : Math.min(n, Math.max(3, Math.ceil(n / 3)))
+}
+
+// Who wins the Kahoot team point.
+//   players    [{ id, name?, team_id? }] (anyone missing from here counts as having no team)
+//   runTotals  every player who answered at least one question this run, with their run points:
+//              a Map(player_id -> points), a plain { player_id: points } object, or [{ player_id, points }]
+// High scorers = the top third (kahootHighScorerCount) of those players by run points. Everyone tied
+// for a place inside the cut is in (standard competition ranking), and 0 points is never "high".
+// Players without a team count when ranking but cannot win anything for a team. The team with the
+// MOST high scorers wins; a tie goes to the higher combined run points of its high scorers; if that
+// is tied too, all tied teams win. Pure: same input, same answer, so awarding it twice is harmless.
+// Returns { answered, size, highScorers: [{ player_id, name, team_id, points, rank }],
+//           teamTotals: [{ team_id, count, points }] (best first), winners: [{ team_id, count, points }] }
+export function kahootTeamWinners(players, runTotals) {
+  const byId = new Map((players || []).map((p) => [p.id, p]))
+  let entries = []
+  if (runTotals instanceof Map) entries = [...runTotals].map(([player_id, points]) => ({ player_id, points }))
+  else if (Array.isArray(runTotals)) entries = runTotals.map((e) => ({ player_id: e.player_id ?? e.id, points: e.points }))
+  else if (runTotals && typeof runTotals === 'object') entries = Object.entries(runTotals).map(([player_id, points]) => ({ player_id, points }))
+
+  const ranked = entries
+    .filter((e) => e.player_id != null)
+    .map((e) => {
+      const p = byId.get(e.player_id)
+      return { player_id: e.player_id, name: p?.name || 'Guest', team_id: p?.team_id || null, points: Number(e.points) || 0, rank: 0 }
+    })
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name) || cmp(a.player_id, b.player_id))
+  ranked.forEach((e, i) => {
+    e.rank = i > 0 && ranked[i - 1].points === e.points ? ranked[i - 1].rank : i + 1
+  })
+
+  const size = kahootHighScorerCount(ranked.length)
+  const highScorers = ranked.filter((e) => e.rank <= size && e.points > 0)
+
+  const perTeam = new Map()
+  for (const e of highScorers) {
+    if (!e.team_id) continue
+    const t = perTeam.get(e.team_id) || { team_id: e.team_id, count: 0, points: 0 }
+    t.count += 1
+    t.points += e.points
+    perTeam.set(e.team_id, t)
+  }
+  const teamTotals = [...perTeam.values()].sort((a, b) => b.count - a.count || b.points - a.points || cmp(a.team_id, b.team_id))
+  const best = teamTotals[0]
+  const winners = best ? teamTotals.filter((t) => t.count === best.count && t.points === best.points) : []
+  return { answered: ranked.length, size, highScorers, teamTotals, winners }
+}
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 

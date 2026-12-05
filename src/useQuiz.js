@@ -17,7 +17,19 @@ import {
   submitAnswer,
   updateQuestion,
 } from './quizActions'
-import { countedQuestionIds, optionCounts, quizInsights, quizStandings, quizTeamStandings } from './quizLogic'
+import {
+  QUIZ_SET_KAHOOT,
+  QUIZ_SET_SESH,
+  countedQuestionIds,
+  inQuizSet,
+  kahootTeamWinners,
+  optionCounts,
+  quizInsights,
+  quizSetTitle,
+  quizStandings,
+  quizTeamStandings,
+  setOf,
+} from './quizLogic'
 
 const LIVE_POLL_MS = 5000 // quiz_state while a question/reveal is on screen
 const IDLE_POLL_MS = 15000 // safety net when realtime silently drops
@@ -38,6 +50,8 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const [pending, setPending] = useState(null) // optimistic local answer { runId, questionId, choice, msTaken }
   const [busy, setBusy] = useState(false)
   const [lastError, setLastError] = useState(null)
+  // which question set the editor and the manual "Start" button work on (a run's own set wins while one is on)
+  const [selectedSet, setSelectedSet] = useState(QUIZ_SET_SESH)
 
   // latest values for callbacks that useLive captured at mount
   const stateRef = useRef(null)
@@ -46,6 +60,7 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const statusRef = useRef('idle')
   const pendingRef = useRef(null)
   const busyRef = useRef(false)
+  const selectedSetRef = useRef(QUIZ_SET_SESH)
   const isAdminRef = useRef(isAdmin)
   const stateSeq = useRef({ issued: 0, applied: 0 })
   const answersSeq = useRef({ issued: 0, applied: 0 })
@@ -54,6 +69,10 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   useEffect(() => {
     isAdminRef.current = isAdmin
   }, [isAdmin])
+
+  useEffect(() => {
+    selectedSetRef.current = selectedSet
+  }, [selectedSet])
 
   // ---------- fetchers ----------
 
@@ -93,6 +112,7 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     if (prevRun !== nextRun) {
       // new run: drop the old run's answers right away and fetch the new ones here (not in an effect)
       runIdRef.current = nextRun
+      if (nextRun) setSelectedSet(setOf(row)) // the editor follows the set that is being played
       answersSeq.current.applied = answersSeq.current.issued
       setAnswers([])
       setPending(null)
@@ -168,6 +188,11 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   // ---------- derived ----------
 
   const questionsById = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions])
+  // the set this run plays (or, with no run on, the one the admin has selected)
+  const quizSet = status === 'idle' ? selectedSet : setOf(state)
+  const isKahoot = quizSet === QUIZ_SET_KAHOOT
+  const quizTitle = quizSetTitle(quizSet)
+  const selectedQuestions = useMemo(() => inQuizSet(questions, selectedSet), [questions, selectedSet])
   const runId = state?.run_id || null
   const currentQuestionId = state?.current_question_id || null
   const currentQuestion = (currentQuestionId && questionsById.get(currentQuestionId)) || null
@@ -205,14 +230,19 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const standings = quizStandings(answers, questionsById, counted, playerList)
   const myStanding = standings.find((s) => s.player_id === playerId) || null
   const teamStandings = quizTeamStandings(answers, questionsById, counted, playerList, teams || [])
+  // Kahoot finale: who the high scorers are and which team(s) win the point (null in other cases)
+  const kahootResult =
+    isKahoot && status === 'finished'
+      ? kahootTeamWinners(playerList, standings.map((s) => ({ player_id: s.player_id, points: s.points })))
+      : null
   // top 5 / streaks / drops / stinkers for the TV leaderboard; a guest's own line for their phone
   const insights = useMemo(() => quizInsights(answers, questionsById, state, playerList), [answers, questionsById, state, playerList])
   const myInsight = (playerId && insights.byPlayer.get(playerId)) || null
   const currentOptionCounts = useMemo(() => optionCounts(currentAnswers, currentQuestionId), [currentAnswers, currentQuestionId])
 
   const summary = useMemo(
-    () => ({ available, status, questionNumber, runQuestionCount, questionCount: questions.length }),
-    [available, status, questionNumber, runQuestionCount, questions.length],
+    () => ({ available, status, questionNumber, runQuestionCount, questionCount: selectedQuestions.length, quizSet, title: quizTitle }),
+    [available, status, questionNumber, runQuestionCount, selectedQuestions.length, quizSet, quizTitle],
   )
 
   // ---------- actions ----------
@@ -259,11 +289,12 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     }
 
     return {
-      start: () => exec(() => startQuiz(supabase, stateRef.current, questionsRef.current), refreshState),
+      // `set` is the game's quiz set; without it the manual start uses the admin's selected set
+      start: (set) => exec(() => startQuiz(supabase, stateRef.current, questionsRef.current, set || selectedSetRef.current), refreshState),
       reveal: () => exec(() => revealQuestion(supabase, stateRef.current, byId()), refreshState),
       next: () => exec(() => nextQuestion(supabase, stateRef.current, byId()), refreshState),
       end: () => exec(() => endQuiz(supabase, stateRef.current, byId()), refreshState),
-      reset: () => exec(() => resetQuiz(supabase, stateRef.current), refreshState),
+      reset: () => exec(() => resetQuiz(supabase, stateRef.current, byId()), refreshState),
 
       async answer(choice, msTaken) {
         const st = stateRef.current
@@ -298,10 +329,10 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
         return res
       },
 
-      add: (input) => edit(() => addQuestion(supabase, input, questionsRef.current)),
+      add: (input) => edit(() => addQuestion(supabase, input, questionsRef.current, selectedSetRef.current)),
       update: (id, input) => edit(() => updateQuestion(supabase, id, input)),
       remove: (id) => edit(() => deleteQuestion(supabase, id)),
-      loadSamples: () => edit(() => loadSampleQuestions(supabase, questionsRef.current)),
+      loadSamples: () => edit(() => loadSampleQuestions(supabase, questionsRef.current, selectedSetRef.current)),
       clearError: () => setLastError(null),
     }
   }, [exec, loadState, loadAnswers, loadQuestions, playerId])
@@ -312,8 +343,15 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     state,
     status,
     runId,
-    questions, // already sorted by fetchQuestions
+    questions: selectedQuestions, // the selected set's questions, already sorted by fetchQuestions
+    allQuestions: questions,
     questionsById,
+    quizSet,
+    isKahoot,
+    quizTitle,
+    selectedSet,
+    setSelectedSet,
+    kahootResult,
     runQuestionCount,
     questionNumber,
     currentQuestion,

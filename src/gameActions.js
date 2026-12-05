@@ -276,11 +276,14 @@ export function validateGame(input) {
   return null
 }
 
+// quiz_set (which question set a quiz game plays) is only sent for quiz games that name one, so
+// plain party games keep working before supabase/schema.sql PART 12 has been run.
 const cleanGame = (input) => ({
   title: String(input.title).trim(),
   description: String(input.description ?? '').trim() || null,
   kind: input.kind,
   active: input.active !== false,
+  ...(input.kind === 'quiz' && input.quiz_set ? { quiz_set: input.quiz_set } : {}),
 })
 
 const dupMsg = (error) => (error?.code === '23505' ? 'A game with that title already exists.' : msg(error))

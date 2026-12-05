@@ -835,7 +835,7 @@ function StarPlayers({ quiz, teams }) {
   return (
     <div className="tv-finished">
       <div className="tv-finished-main">
-        <span className="tv-kicker">SESH QUIZ · STAR PLAYERS</span>
+        <span className="tv-kicker">{quiz.quizTitle.toUpperCase()} · STAR PLAYERS</span>
         {scored.length === 0 ? (
           <p className="tv-muted">Nobody scored this time.</p>
         ) : (
@@ -910,7 +910,7 @@ function StarPlayers({ quiz, teams }) {
           delay={1.8}
           tone="stink"
         />
-        <p className="qb-next-hint">Team totals coming up…</p>
+        <p className="qb-next-hint">{quiz.isKahoot ? 'The team point is coming up…' : 'Team totals coming up…'}</p>
       </div>
     </div>
   )
@@ -922,7 +922,7 @@ function TeamFinale({ quiz }) {
   const tie = top && quiz.teamStandings.filter((t) => t.rank === 1).length > 1
   return (
     <div className="tv-team-final">
-      <span className="tv-kicker">SESH QUIZ · FINAL TEAM TOTALS</span>
+      <span className="tv-kicker">{quiz.quizTitle.toUpperCase()} · FINAL TEAM TOTALS</span>
       {top && top.points > 0 && (
         <motion.h1
           className="tv-team-final-head"
@@ -946,6 +946,63 @@ function TeamFinale({ quiz }) {
   )
 }
 
+// Kahoot finale: no team totals. Shows who the high scorers are and which team wins the point.
+const KAHOOT_TV_ROWS = 10
+
+function KahootFinale({ quiz, teams }) {
+  const r = quiz.kahootResult
+  const color = teamColorOf(teams)
+  if (!r) return null
+  const byId = new Map((teams || []).map((t) => [t.id, t]))
+  const winners = r.winners.map((w) => ({ ...w, team: byId.get(w.team_id) })).filter((w) => w.team)
+  const count = winners[0]?.count || 0
+  const shown = r.highScorers.slice(0, KAHOOT_TV_ROWS)
+  return (
+    <div className="tv-team-final">
+      <span className="tv-kicker">KAHOOT · HIGH SCORERS</span>
+      <motion.h1
+        className="tv-team-final-head"
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 1.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      >
+        {winners.length === 0 ? (
+          'No team takes the point'
+        ) : (
+          <>
+            {winners.map((w, i) => (
+              <span key={w.team_id}>
+                {i > 0 && (i === winners.length - 1 ? ' and ' : ', ')}
+                <span style={{ color: w.team.color }}>
+                  <TeamSymbol team={w.team} />
+                  {w.team.name}
+                </span>
+              </span>
+            ))}{' '}
+            win the point — {count} {count === 1 ? 'high scorer' : 'high scorers'}
+          </>
+        )}
+      </motion.h1>
+      {shown.length > 0 && (
+        <ol className="tv-rank-list tv-rank-list-sm tv-kahoot-hs">
+          {shown.map((s) => (
+            <li key={s.player_id}>
+              <span className="tv-rank-num">{s.rank}</span>
+              <span className="tv-rank-name" style={{ color: color({ player: { team_id: s.team_id } }) }}>
+                {s.name}
+              </span>
+              <span className="tv-rank-pts">{s.points}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {r.highScorers.length > shown.length && (
+        <p className="tv-muted">and {r.highScorers.length - shown.length} more high scorers</p>
+      )}
+    </div>
+  )
+}
+
 function FinishedScreen({ quiz, teams }) {
   const showTeams = useAfter(STARS_HOLD_MS)
   return (
@@ -958,7 +1015,15 @@ function FinishedScreen({ quiz, teams }) {
         exit={{ opacity: 0, scale: 1.03, filter: 'blur(8px)' }}
         transition={{ duration: 0.6 }}
       >
-        {showTeams ? <TeamFinale quiz={quiz} /> : <StarPlayers quiz={quiz} teams={teams} />}
+        {showTeams ? (
+          quiz.isKahoot ? (
+            <KahootFinale quiz={quiz} teams={teams} />
+          ) : (
+            <TeamFinale quiz={quiz} />
+          )
+        ) : (
+          <StarPlayers quiz={quiz} teams={teams} />
+        )}
       </motion.div>
     </AnimatePresence>
   )
@@ -971,7 +1036,7 @@ function QuizScreen({ quiz, teams }) {
   return (
     <div className="tv-center">
       <span className="tv-pill">
-        <i className="status-dot-pulse" aria-hidden="true" /> SESH QUIZ
+        <i className="status-dot-pulse" aria-hidden="true" /> {quiz.quizTitle.toUpperCase()}
       </span>
       <h1 className="tv-title tv-title-xl">Quiz starting...</h1>
     </div>
@@ -1068,7 +1133,7 @@ function QuizBoard({ rows }) {
   const top = rows.slice(0, 8)
   return (
     <div className="tv-board">
-      <span className="tv-kicker">SESH QUIZ · LEADERBOARD</span>
+      <span className="tv-kicker">QUIZ · LEADERBOARD</span>
       {top.length === 0 ? (
         <p className="tv-muted">No quiz points yet</p>
       ) : (
