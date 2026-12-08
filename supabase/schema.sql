@@ -108,7 +108,8 @@ end $$;
 -- Per-team cap on members (a shuffle raises it when needed so no team looks over capacity).
 alter table teams add column if not exists max_members int not null default 6;
 
--- The team's dedicated drinker; cleared automatically if that player is deleted.
+-- No longer used by the app (drinkers are drawn from the losing team at the end of every round);
+-- the column is kept so existing databases stay as they are.
 alter table teams add column if not exists drinker_id uuid references players(id) on delete set null;
 
 -- Short slogan shown on the team card.
@@ -382,14 +383,14 @@ alter table game_state add column if not exists next_game_at timestamptz;
 
 -- =====================================================================================
 -- PART 9: NON-DRINKERS
--- Guests tick "I don't drink" at sign-up; they are never picked as a team's dedicated drinker.
--- A new dedicated drinker per team is drawn at random every time a game starts.
+-- Guests tick "I don't drink" at sign-up. They can still be drawn at the end of a round, but take a
+-- shot of vinegar instead of drinking.
 -- =====================================================================================
 alter table players add column if not exists no_drink boolean not null default false;
 
 -- =====================================================================================
--- PART 10: TWO DEDICATED DRINKERS PER TEAM
--- drinker_id is drinker 1, drinker2_id is drinker 2. Both re-drawn at random when a game starts.
+-- PART 10: TWO DEDICATED DRINKERS PER TEAM (no longer used by the app)
+-- Kept so existing databases stay as they are; drinkers are now drawn from the losing team of each round.
 -- =====================================================================================
 alter table teams add column if not exists drinker2_id uuid references players(id) on delete set null;
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import TeamSymbol from '../TeamSymbol'
 import { supabase } from '../../supabase'
 import { clearRounds, resetScores } from '../../gameActions'
+import { penaltyOf } from '../../gameLogic'
 import { useRounds } from '../../useRounds'
 import ScoreSwiper from './ScoreSwiper'
 
@@ -18,7 +19,7 @@ export default function AdminScores({ teamsState, players, notify }) {
 
   const teams = useMemo(() => teamsState?.teams || [], [teamsState])
   const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams])
-  const playersByName = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players])
+  const playersById = useMemo(() => new Map(players.map((p) => [p.id, p])), [players])
   const rankings = useMemo(() => {
     const sorted = [...teams].sort((a, b) => b.totalPoints - a.totalPoints || String(a.name).localeCompare(String(b.name)))
     let place = 0
@@ -97,7 +98,10 @@ export default function AdminScores({ teamsState, players, notify }) {
           {rounds.map((r) => {
             const winner = teamById.get(r.winner_team_id)
             const loser = teamById.get(r.loser_team_id)
-            const picked = (r.picked_player_ids || []).map((id) => playersByName.get(id)).filter(Boolean)
+            const picked = (r.picked_player_ids || [])
+              .map((id) => playersById.get(id))
+              .filter(Boolean)
+              .map((p) => (penaltyOf(p) === 'vinegar' ? `${p.name} (vinegar)` : p.name))
             return (
               <li key={r.id} className="admin-round">
                 <div className="admin-round-head">

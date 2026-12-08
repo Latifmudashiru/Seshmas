@@ -190,6 +190,29 @@
   overflow-wrap: anywhere;
 }
 
+/* what a drawn guest takes: a drink, or a vinegar shot for someone who doesn't drink */
+.tv-picked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 1.4);
+  border-radius: 999px;
+  font-family: var(--font-heading);
+  font-size: calc(var(--u) * 1.9);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tv-picked-tag.is-drink {
+  color: #2a1404;
+  background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
+}
+.tv-picked-tag.is-vinegar {
+  color: #d9ff9e;
+  background: rgba(140, 200, 60, 0.18);
+  border: 2px solid rgba(170, 225, 90, 0.75);
+}
+
 /* ---------- quiz ---------- */
 .tv-quiz {
   flex: 1;
@@ -972,103 +995,13 @@
   .tv-live.on::before { animation: none; }
 }
 
-/* Dedicated drinkers strip (countdown + live) */
-.tv-drinkers {
-  margin-top: calc(var(--u) * 2.4);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 1.2);
-}
-.tv-drinkers-kicker {
-  font-size: calc(var(--u) * 1.1);
-  letter-spacing: 0.3em;
-  color: #dda83a;
-  font-weight: 700;
-}
-.tv-drinkers-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(var(--u) * 1.6);
-}
-.tv-drinker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.6);
-  min-width: calc(var(--u) * 12);
-  padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6);
-  border-radius: calc(var(--u) * 1.2);
-  border: 2px solid var(--team);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--team) 22%, transparent), rgba(0, 0, 0, 0.35));
-  box-shadow: 0 0 calc(var(--u) * 2) color-mix(in srgb, var(--team) 35%, transparent);
-}
-.tv-drinker .avatar,
-.tv-drinker img {
-  width: calc(var(--u) * 6) !important;
-  height: calc(var(--u) * 6) !important;
-}
-.tv-drinker-team {
-  font-size: calc(var(--u) * 1);
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--team);
-  font-weight: 700;
-}
-.tv-drinker-name {
-  font-size: calc(var(--u) * 1.8);
-  color: #fff4cf;
-}
-.tv-drinker-name.is-none {
-  font-size: calc(var(--u) * 1.2);
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.tv-drinker-people {
-  display: flex;
-  gap: calc(var(--u) * 1.6);
-  justify-content: center;
-}
-.tv-drinker-person {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.5);
-}
-
-.tv-drinkers-wait {
-  font-size: calc(var(--u) * 1.6);
-  color: rgba(255, 244, 207, 0.75);
-  animation: tvWaitPulse 1.6s ease-in-out infinite;
-}
-@keyframes tvWaitPulse {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-
-/* live game: reveal, then dedicated drinkers */
+/* live game: reveal, then now playing */
 .tv-live-phase {
   width: 100%;
   height: 100%;
   display: grid;
   place-items: center;
 }
-.tv-drinkers-screen .tv-title { margin-bottom: calc(var(--u) * 2); }
-.tv-drinkers-screen .tv-drinkers-row { gap: calc(var(--u) * 2.4); }
-.tv-drinkers-screen .tv-drinker {
-  min-width: calc(var(--u) * 20);
-  padding: calc(var(--u) * 1.8) calc(var(--u) * 2.4);
-  gap: calc(var(--u) * 1.2);
-}
-.tv-drinkers-screen .tv-drinker .avatar {
-  width: calc(var(--u) * 9) !important;
-  height: calc(var(--u) * 9) !important;
-}
-.tv-drinkers-screen .tv-drinker-team { font-size: calc(var(--u) * 1.4); }
-.tv-drinkers-screen .tv-drinker-name { font-size: calc(var(--u) * 2.2); }
-.tv-drinkers-screen .tv-drinkers-wait { font-size: calc(var(--u) * 2.4); }
-
 /* grand team podium on the TV: blocks grow to fit the numeral + points, names wrap */
 .tv-team-podium.podium-grand .pod-block {
   height: auto !important;
@@ -1105,330 +1038,9 @@
 }
 .tv-team-podium.podium-grand .pod-1 .pod-name { font-size: calc(var(--u) * 2.4); }
 
-/* drinker slot machine */
-.tv-drinker-face {
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.tv-drinker-person.is-spinning .tv-drinker-name {
-  color: rgba(255, 244, 207, 0.6);
-}
-.tv-drinker-person.is-spinning .tv-drinker-face {
-  filter: saturate(0.6) brightness(0.85);
-}
-.tv-drinker-person.is-landed .tv-drinker-face {
-  box-shadow: 0 0 0 calc(var(--u) * 0.3) var(--team), 0 0 calc(var(--u) * 3) var(--team);
-}
-.tv-drinker-person.is-landed .tv-drinker-name {
-  color: #fff4cf;
-  animation: tvDrinkerLand 0.6s ease-out;
-}
-@keyframes tvDrinkerLand {
-  0% { transform: scale(1.3); text-shadow: 0 0 30px #f4db8d; }
-  100% { transform: scale(1); text-shadow: none; }
-}
-
-/* ===== dedicated drinkers: slot-machine reels, fits any number of teams ===== */
-.dr-screen {
-  --dr-face: calc(var(--u) * 9);
-  width: 100%;
-  max-width: calc(var(--u) * 150);
-  gap: calc(var(--u) * 0.8);
-}
-.dr-screen.dr-rows-2 { --dr-face: calc(var(--u) * 6.4); }
-.dr-screen.dr-rows-3 { --dr-face: calc(var(--u) * 4.6); }
-.dr-title { margin: 0; }
-.dr-screen.dr-rows-2 .dr-title,
-.dr-screen.dr-rows-3 .dr-title { font-size: calc(var(--u) * 4.2); }
-.dr-status {
-  font-size: calc(var(--u) * 1.8);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(255, 244, 207, 0.75);
-  animation: tvWaitPulse 1.2s ease-in-out infinite;
-}
-.dr-status.is-done {
-  color: #f4db8d;
-  animation: none;
-  text-shadow: 0 0 20px rgba(244, 219, 141, 0.7);
-}
-.dr-grid {
-  display: grid;
-  width: 100%;
-  gap: calc(var(--u) * 1.6);
-  margin-top: calc(var(--u) * 1.2);
-  perspective: 1000px;
-}
-.dr-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.8);
-  padding: calc(var(--u) * 1.2) calc(var(--u) * 1);
-  border-radius: calc(var(--u) * 1.4);
-  border: 2px solid var(--team);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--team) 26%, #1a0508), rgba(10, 2, 4, 0.85));
-  box-shadow: 0 0 calc(var(--u) * 2.4) color-mix(in srgb, var(--team) 35%, transparent);
-  min-width: 0;
-}
-.dr-team-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-heading);
-  font-size: calc(var(--dr-face) * 0.22);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--team);
-}
-.dr-slots {
-  display: flex;
-  justify-content: center;
-  gap: calc(var(--dr-face) * 0.3);
-  width: 100%;
-}
-.dr-slot {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--dr-face) * 0.12);
-  min-width: 0;
-  flex: 1 1 0;
-}
-.dr-window {
-  position: relative;
-  width: calc(var(--dr-face) * 1.15);
-  height: calc(var(--dr-face) * 1.15);
-  border-radius: calc(var(--dr-face) * 0.22);
-  overflow: hidden;
-  border: calc(var(--dr-face) * 0.05) solid #dda83a;
-  background: #0d0305;
-  box-shadow: inset 0 0 calc(var(--dr-face) * 0.25) rgba(0, 0, 0, 0.9), 0 0 calc(var(--dr-face) * 0.2) rgba(221, 168, 58, 0.4);
-}
-.dr-strip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  will-change: transform;
-}
-.dr-face {
-  display: grid;
-  place-items: center;
-}
-.dr-face .avatar {
-  width: var(--dr-face) !important;
-  height: var(--dr-face) !important;
-  font-size: calc(var(--dr-face) * 0.4) !important;
-}
-.dr-slot.is-rolling .dr-strip {
-  filter: blur(calc(var(--dr-face) * 0.02));
-}
-/* glass shine + top/bottom shade, like a fruit machine window */
-.dr-window-shine {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.85), transparent 28%, transparent 72%, rgba(0, 0, 0, 0.85)),
-    linear-gradient(120deg, rgba(255, 255, 255, 0.18), transparent 40%);
-}
-.dr-slot.is-landed .dr-window {
-  border-color: #fff4cf;
-  animation: drLand 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
-  box-shadow: 0 0 0 calc(var(--dr-face) * 0.04) var(--team), 0 0 calc(var(--dr-face) * 0.6) var(--team),
-    0 0 calc(var(--dr-face) * 1.1) rgba(244, 219, 141, 0.5);
-}
-.dr-slot.is-landed .dr-window-shine {
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.22), transparent 45%);
-}
-@keyframes drLand {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.22) rotate(-3deg); }
-  65% { transform: scale(0.95) rotate(2deg); }
-  100% { transform: scale(1) rotate(0); }
-}
-.dr-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(var(--dr-face) * 0.24);
-  color: rgba(255, 244, 207, 0.45);
-  letter-spacing: 0.08em;
-}
-.dr-slot.is-landed .dr-name {
-  color: #fff4cf;
-  letter-spacing: 0;
-  animation: drNameIn 0.6s ease-out both;
-}
-@keyframes drNameIn {
-  0% { transform: scale(1.6); opacity: 0; text-shadow: 0 0 30px #f4db8d; }
-  100% { transform: scale(1); opacity: 1; text-shadow: 0 0 8px rgba(244, 219, 141, 0.4); }
-}
-.dr-slot.is-empty .dr-name { color: rgba(255, 255, 255, 0.4); }
-/* gold sparks shooting out when a reel lands */
-.dr-burst {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--dr-face) * 0.575);
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.dr-burst i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(var(--dr-face) * 0.09);
-  height: calc(var(--dr-face) * 0.09);
-  margin: calc(var(--dr-face) * -0.045);
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff4cf, #dda83a 60%, transparent 70%);
-  box-shadow: 0 0 calc(var(--dr-face) * 0.12) #f4db8d;
-  animation: drSpark 0.9s ease-out forwards;
-}
-@keyframes drSpark {
-  0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
-  100% { transform: rotate(var(--a)) translateY(calc(var(--dr-face) * -1.1)) scale(0.2); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dr-slot.is-landed .dr-window,
-  .dr-slot.is-landed .dr-name,
-  .dr-burst i,
-  .dr-status { animation: none; }
-}
-
-/* ===== now playing (after the dedicated drinkers) ===== */
+/* ===== now playing (after the game reveal) ===== */
 .np-screen { gap: calc(var(--u) * 1.4); max-width: calc(var(--u) * 150); width: 100%; }
 .np-title { margin: 0; }
-.np-drinkers {
-  margin-top: calc(var(--u) * 2.4);
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 1);
-}
-.np-drinkers-kicker {
-  font-size: calc(var(--u) * 1.1);
-  letter-spacing: 0.3em;
-  font-weight: 700;
-  color: #dda83a;
-}
-.np-drinkers-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(var(--u) * 1.2);
-}
-.np-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.6);
-  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.4);
-  border-radius: calc(var(--u) * 1.1);
-  border: 2px solid var(--team);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--team) 20%, transparent), rgba(0, 0, 0, 0.4));
-}
-.np-team-name {
-  font-family: var(--font-heading);
-  font-size: calc(var(--u) * 1.1);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--team);
-}
-.np-team-people { display: flex; gap: calc(var(--u) * 1.2); }
-.np-person {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 0.6);
-  font-size: calc(var(--u) * 1.5);
-  font-weight: 700;
-  color: #fff4cf;
-}
-.np-person .avatar {
-  width: calc(var(--u) * 3.4) !important;
-  height: calc(var(--u) * 3.4) !important;
-}
-.np-none { font-size: calc(var(--u) * 1.2); color: rgba(255, 255, 255, 0.5); }
-
-/* ===== results: winners + everyone else's dedicated drinkers ===== */
-.res-screen { gap: calc(var(--u) * 1.2); width: 100%; max-width: calc(var(--u) * 150); }
-.res-winner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.4);
-  padding: calc(var(--u) * 1.4) calc(var(--u) * 4);
-  border-radius: calc(var(--u) * 1.6);
-  border: 3px solid var(--team);
-  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--team) 40%, transparent), rgba(0, 0, 0, 0.5));
-  box-shadow: 0 0 calc(var(--u) * 5) color-mix(in srgb, var(--team) 55%, transparent);
-}
-.res-winner-label {
-  font-size: calc(var(--u) * 1.3);
-  letter-spacing: 0.4em;
-  font-weight: 800;
-  color: #f4db8d;
-}
-.res-winner-name {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: calc(var(--u) * 6);
-  line-height: 1.05;
-  color: var(--team);
-  text-shadow: 0 0 calc(var(--u) * 2) color-mix(in srgb, var(--team) 60%, transparent);
-}
-.res-drink-label {
-  margin: calc(var(--u) * 1) 0 0;
-  font-size: calc(var(--u) * 2);
-  letter-spacing: 0.3em;
-  font-weight: 800;
-  color: #ff8a92;
-}
-.res-teams {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(var(--u) * 1.4);
-}
-.res-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.7);
-  padding: calc(var(--u) * 1) calc(var(--u) * 1.6);
-  border-radius: calc(var(--u) * 1.2);
-  border: 2px solid var(--team);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--team) 22%, transparent), rgba(0, 0, 0, 0.45));
-}
-.res-team-name {
-  font-family: var(--font-heading);
-  font-size: calc(var(--u) * 1.2);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--team);
-}
-.res-team-people { display: flex; gap: calc(var(--u) * 1.4); }
-.res-person {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--u) * 0.4);
-}
-.res-person .avatar {
-  width: calc(var(--u) * 6) !important;
-  height: calc(var(--u) * 6) !important;
-}
-.res-person strong { font-size: calc(var(--u) * 1.6); color: #fff4cf; }
 
 /* ---------- quiz leaderboard (Kahoot-style, between questions) ---------- */
 .qb-stage {

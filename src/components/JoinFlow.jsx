@@ -815,7 +815,7 @@ export default function JoinFlow({ onJoined }) {
                 </div>
               </div>
 
-              {/* Small print: opt out of the random dedicated-drinker pick */}
+              {/* Small print: guests who don't drink take a shot of vinegar if they are drawn */}
               <label className={`no-drink-fine ${noDrink ? 'is-on' : ''}`}>
                 <input type="checkbox" checked={noDrink} onChange={(e) => setNoDrink(e.target.checked)} />
                 <span className="no-drink-fine-box" aria-hidden="true">
@@ -823,6 +823,11 @@ export default function JoinFlow({ onJoined }) {
                 </span>
                 <span>I don&apos;t drink</span>
               </label>
+              {noDrink && (
+                <p className="no-drink-fine-note" role="status">
+                  If your team loses and you&apos;re drawn, you take a shot of vinegar instead.
+                </p>
+              )}
 
               {/* Error Message */}
               {error && (

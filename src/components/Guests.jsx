@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
 import TeamModal from './TeamModal'
-import { IconSearch, IconTeams, IconShot, IconCheck } from './Icons'
+import { IconSearch, IconTeams, IconCheck } from './Icons'
 
 // Enter / Space activate a div that acts as a button.
 const onKey = (fn) => (e) => {
@@ -201,14 +201,6 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                     </button>
                   </div>
 
-                  {/* Dedicated Drinker notice (admins only: guests find out on the TV) */}
-                  {isAdmin && team.drinkers?.length > 0 && (
-                    <div className="team-drinker-strip">
-                      <IconShot size={12} />
-                      <span>Dedicated Drinkers: <strong>{team.drinkerNames}</strong></span>
-                    </div>
-                  )}
-
                   {/* Expanded Peeking Roster */}
                   <AnimatePresence>
                     {isExpanded && (
@@ -232,15 +224,7 @@ export default function Guests({ playerId, onOpenProfile, teamsState, isAdmin = 
                               <strong>
                                 {m.name} {m.id === me?.id && '(You)'}
                               </strong>
-                              <span>
-                                {isAdmin && m.isDrinker ? (
-                                  <>
-                                    <IconShot size={12} /> Dedicated Drinker
-                                  </>
-                                ) : (
-                                  'Team member'
-                                )}
-                              </span>
+                              <span>Team member</span>
                             </div>
                             <span className="peek-view-arrow">Profile →</span>
                           </div>

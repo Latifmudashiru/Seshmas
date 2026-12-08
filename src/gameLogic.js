@@ -36,6 +36,18 @@ export function pickRandom(ids, n, randInt = secureInt) {
   return pool.slice(0, count)
 }
 
+// Round-end draw: when a round ends, this many members of the losing team are drawn (everyone if
+// the team is smaller). Every member can be drawn. Someone who ticked "I don't drink" at sign-up
+// takes a shot of vinegar instead of drinking.
+export const DEFAULT_DRAW = 2
+
+export const defaultDrawCount = (memberCount) => Math.max(1, Math.min(DEFAULT_DRAW, Math.floor(Number(memberCount)) || 0))
+
+// What a drawn player has to do: 'vinegar' for guests who don't drink, otherwise 'drink'.
+export const penaltyOf = (player) => (player?.no_drink ? 'vinegar' : 'drink')
+
+export const PENALTY_LABEL = { drink: 'Drink', vinegar: 'Vinegar shot' }
+
 // Milliseconds left in a countdown, given the server-corrected "now".
 export function countdownRemainingMs(state, serverNowMs) {
   if (!state || state.status !== 'countdown' || !state.started_at) return 0

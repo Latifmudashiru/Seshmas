@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import TeamSymbol from '../TeamSymbol'
 import { Reorder, useDragControls } from 'framer-motion'
-import { COUNTDOWN_MAX_S, COUNTDOWN_MIN_S, clampCountdown } from '../../gameLogic'
+import {
+  COUNTDOWN_MAX_S,
+  COUNTDOWN_MIN_S,
+  DEFAULT_DRAW,
+  PENALTY_LABEL,
+  clampCountdown,
+  defaultDrawCount,
+  penaltyOf,
+} from '../../gameLogic'
 import Avatar from '../Avatar'
-import DrinkerPanel from './DrinkerPanel'
+import { IconVinegar } from '../Icons'
 import { preGamePhase, useNextGameClock } from '../../useNextGameClock'
 import { QUIZ_SETS, quizSetTitle, quizStatusLine } from '../../quizLogic'
 
@@ -432,22 +440,59 @@ function NextTime({ game, notify }) {
 
 // ---------- live: end the round and draw ----------
 
+// Stepper for how many of the losing team get drawn. `value` is clamped to 1..max by the caller.
+function DrawCount({ value, max, onChange }) {
+  return (
+    <div className="er-stepper" role="group" aria-label="Players to draw">
+      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="Draw one fewer">
+        -
+      </button>
+      <strong aria-live="polite">{value}</strong>
+      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Draw one more">
+        +
+      </button>
+    </div>
+  )
+}
+
+// Guests on this team who ticked "I don't drink": if drawn they take a vinegar shot instead.
+function VinegarNote({ team }) {
+  const sober = (team?.members || []).filter((m) => m.no_drink)
+  if (!sober.length) return null
+  return (
+    <p className="host-note">
+      {sober.map((m) => m.name).join(', ')} {sober.length === 1 ? 'does not drink' : 'do not drink'}: if drawn, they take a shot of
+      vinegar instead.
+    </p>
+  )
+}
+
 function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
   const { actions, busy, title, kind } = game
   const teams = teamsState?.teams || []
-  const [winnerId, setWinnerId] = useState(null) // null = not picked yet, '' = no winner
+  const [loserId, setLoserId] = useState(null)
+  const [winnerId, setWinnerId] = useState('') // '' = no winner
   const [points, setPoints] = useState('')
+  const [count, setCount] = useState(null) // null = the default (2, or everyone on a smaller team)
 
-  const drinkingTeams = winnerId === null ? [] : teams.filter((t) => t.id !== winnerId && t.memberCount > 0)
-  const drinkers = drinkingTeams.flatMap((t) => t.drinkers || [])
+  const loser = teams.find((t) => t.id === loserId) || null
   const winner = teams.find((t) => t.id === winnerId) || null
+  const maxN = loser?.memberCount || 0
+  const n = Math.min(Math.max(1, count ?? defaultDrawCount(maxN)), Math.max(1, maxN))
+
+  function pickLoser(id) {
+    setLoserId(id)
+    setCount(null)
+    if (id === winnerId) setWinnerId('')
+  }
 
   async function end() {
-    if (winnerId === null) return
-    const res = await actions.endWinner({
+    if (!loser) return
+    const res = await actions.draw({
+      loserTeamId: loser.id,
       winnerTeamId: winnerId || null,
       winnerPoints: winnerId ? Number(points) || 0 : 0,
-      drinkerIds: drinkers.map((d) => d.id),
+      pickCount: n,
     })
     if (res?.error) notify(res.error, true)
     else if (res && !res.applied && !res.skipped) notify('Someone else just changed the round.', true)
@@ -469,36 +514,63 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
 
       <div className="host-card luxury-card end-round-card">
         <div className="section-title-row">
-          <h2 className="dash-section-title">End the game</h2>
+          <h2 className="dash-section-title">End the round</h2>
           <span className="section-caption-tag">{title}</span>
         </div>
 
         {teams.length === 0 && <p className="host-note">There are no teams yet. Create some in the Teams section.</p>}
 
         <div className="er-step">
-          <span className="er-label">Who won? Every other team&apos;s dedicated drinkers drink</span>
+          <span className="er-label">Which team lost? {DEFAULT_DRAW} of them are drawn to drink</span>
           <div className="er-teams">
             {teams.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                className={`er-team ${winnerId === t.id ? 'is-picked is-win' : winnerId !== null ? 'is-dim' : ''}`}
+                className={`er-team ${loserId === t.id ? 'is-picked is-lose' : loserId !== null ? 'is-dim' : ''}`}
                 style={{ '--team': t.color || '#DDA83A' }}
-                onClick={() => setWinnerId(t.id)}
+                onClick={() => pickLoser(t.id)}
+                disabled={t.memberCount === 0}
               >
                 <TeamSymbol team={t} />
                 {t.name}
+                <small>{t.memberCount}</small>
               </button>
             ))}
-            <button
-              type="button"
-              className={`er-team is-none ${winnerId === '' ? 'is-picked' : ''}`}
-              onClick={() => setWinnerId('')}
-            >
-              No winner · all drink
-            </button>
           </div>
         </div>
+
+        {loser && (
+          <div className="er-step">
+            <div className="er-step er-count-row">
+              <span className="er-label">Players to draw from {loser.name}</span>
+              <DrawCount value={n} max={maxN} onChange={(v) => setCount(Math.min(Math.max(1, v), maxN))} />
+            </div>
+            <VinegarNote team={loser} />
+          </div>
+        )}
+
+        {loser && (
+          <div className="er-step">
+            <span className="er-label">Winning team (optional, gets the points)</span>
+            <div className="er-teams">
+              {teams
+                .filter((t) => t.id !== loserId)
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`er-team ${winnerId === t.id ? 'is-picked is-win' : winnerId !== '' ? 'is-dim' : ''}`}
+                    style={{ '--team': t.color || '#DDA83A' }}
+                    onClick={() => setWinnerId(winnerId === t.id ? '' : t.id)}
+                  >
+                    <TeamSymbol team={t} />
+                    {t.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
 
         {winner && (
           <div className="er-step">
@@ -528,34 +600,8 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
           </div>
         )}
 
-        {winnerId !== null && (
-          <div className="er-step">
-            <span className="er-label">Drinking ({drinkers.length})</span>
-            {drinkers.length === 0 ? (
-              <p className="host-note">No dedicated drinkers on the other teams.</p>
-            ) : (
-              <ul className="er-drinkers">
-                {drinkingTeams.map((t) =>
-                  (t.drinkers || []).map((d) => (
-                    <li key={d.id} style={{ '--team': t.color || '#DDA83A' }}>
-                      <Avatar player={d} size={26} />
-                      <span>{d.name}</span>
-                    </li>
-                  )),
-                )}
-              </ul>
-            )}
-          </div>
-        )}
-
-        <button type="button" className="btn-luxury-gold er-go" onClick={end} disabled={busy || winnerId === null}>
-          {busy
-            ? 'Ending...'
-            : winnerId === null
-              ? 'Tap the winning team'
-              : winner
-                ? `End game · ${winner.name} wins`
-                : 'End game · everyone drinks'}
+        <button type="button" className="btn-luxury-gold er-go" onClick={end} disabled={busy || !loser}>
+          {busy ? 'Drawing...' : loser ? `End round · draw ${n} from ${loser.name}` : 'Tap the losing team'}
         </button>
         <button type="button" className="link danger" onClick={onLobby} disabled={busy}>
           Cancel round and go back to the lobby
@@ -573,10 +619,9 @@ function Results({ game, teamsState, players, notify, onLobby }) {
   const loser = teams.find((t) => t.id === round?.loser_team_id) || null
   const winner = teams.find((t) => t.id === round?.winner_team_id) || null
   const picked = (round?.picked_player_ids || []).map((id) => players.find((p) => p.id === id)).filter(Boolean)
-  const [count, setCount] = useState('')
+  const [count, setCount] = useState(null)
   const maxN = loser?.memberCount || 0
-  const shown = count === '' ? round?.pick_count || 1 : count
-  const n = Math.min(Math.max(1, Math.floor(Number(shown)) || 1), Math.max(1, maxN))
+  const n = Math.min(Math.max(1, count ?? (round?.pick_count || defaultDrawCount(maxN))), Math.max(1, maxN))
 
   async function redraw() {
     if (!loser) return
@@ -584,7 +629,6 @@ function Results({ game, teamsState, players, notify, onLobby }) {
       loserTeamId: loser.id,
       winnerTeamId: winner?.id || null,
       pickCount: n,
-      memberIds: loser.members.map((m) => m.id),
     })
     if (res?.error) notify(res.error, true)
     else notify('Drawn again')
@@ -605,37 +649,33 @@ function Results({ game, teamsState, players, notify, onLobby }) {
         <p className="host-intro">
           Losing team: <strong style={{ color: loser.color }}>{loser.name}</strong>
         </p>
-      ) : round?.ended_at ? (
-        <p className="host-intro">{winner ? 'Every other team’s dedicated drinkers drink:' : 'No winner, everyone’s dedicated drinkers drink:'}</p>
       ) : (
         <p className="host-note">Waiting for the round to load...</p>
       )}
       {picked.length > 0 && (
         <ul className="host-person-list">
-          {picked.map((p) => (
-            <li key={p.id} className="host-person-row is-static">
-              <Avatar player={p} size={34} />
-              <span className="host-person-name">{p.name}</span>
-            </li>
-          ))}
+          {picked.map((p) => {
+            const penalty = penaltyOf(p)
+            return (
+              <li key={p.id} className="host-person-row is-static">
+                <Avatar player={p} size={34} />
+                <span className="host-person-name">{p.name}</span>
+                <span className={`host-penalty is-${penalty}`}>
+                  {penalty === 'vinegar' && <IconVinegar size={12} />}
+                  {PENALTY_LABEL[penalty]}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       )}
 
       {loser && (
         <div className="admin-redraw">
-          <label className="admin-field">
-            <span>Players to draw (1-{maxN})</span>
-            <input
-              className="admin-input"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={Math.max(1, maxN)}
-              value={shown}
-              onChange={(e) => setCount(e.target.value)}
-              onBlur={() => setCount(String(n))}
-            />
-          </label>
+          <div className="er-step er-count-row">
+            <span className="er-label">Players to draw</span>
+            <DrawCount value={n} max={maxN} onChange={(v) => setCount(Math.min(Math.max(1, v), maxN))} />
+          </div>
           <button type="button" className="btn-luxury-outline host-btn-block" onClick={redraw} disabled={busy || maxN === 0}>
             {busy ? 'Drawing...' : 'Re-draw'}
           </button>
@@ -672,43 +712,24 @@ const mmss = (ms) => {
 }
 
 // What the TV is showing right now, what it shows next, and the TV controls.
-function TvStatus({ game, quiz, teams, notify, onCancel }) {
+function TvStatus({ game, quiz, notify, onCancel }) {
   const { status, title, secondsLeft, busy, lastError, kind, nextGame, nextGameAt, serverOffsetMs, tvView, actions } = game
   const left = useNextGameClock(nextGameAt, serverOffsetMs, status === 'idle')
   const phase = status === 'idle' && nextGame ? preGamePhase(left) : null
-  const drinkersChosen = teams.some((t) => t.drinker_id || t.drinker2_id)
   const quizOn = quiz?.available && (quiz.status === 'question' || quiz.status === 'reveal')
   const [saving, setSaving] = useState(false)
-  // tick while a game is live so the "what's on the TV" line follows the TV's own timing
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (status !== 'live') return undefined
-    const id = setInterval(() => setTick((n) => n + 1), 1000)
-    return () => clearInterval(id)
-  }, [status])
-
   let now
   let next
   let live = status !== 'idle' || !!phase
   if (status === 'countdown') {
     now = `Countdown · ${Math.max(0, secondsLeft)}`
-    next = `${title} reveal, then the dedicated drinkers`
+    next = `${title} reveal, then now playing`
   } else if (status === 'live' && kind === 'quiz') {
     now = title || 'Quiz'
     next = 'Results, when you end the round'
   } else if (status === 'live') {
-    const liveAt = Date.parse(game.state?.started_at || '') + (Number(game.state?.countdown_s) || 0) * 1000
-    const since = Number.isFinite(liveAt) ? Date.now() + (serverOffsetMs || 0) - liveAt : Infinity
-    if (since < 4000) {
-      now = `Game on · ${title}`
-      next = 'Dedicated drinkers roll'
-    } else if (since < 16000 && drinkersChosen) {
-      now = 'Dedicated drinkers · rolling'
-      next = `Now playing · ${title}`
-    } else {
-      now = `Now playing · ${title}`
-      next = 'Results, when you end the game below'
-    }
+    now = `Now playing · ${title}`
+    next = 'Results, when you end the round below'
   } else if (status === 'results') {
     now = `Results · ${title}`
     next = 'Lobby, when you go back to the lobby'
@@ -812,7 +833,7 @@ export default function AdminGames({ game, quiz, teamsState, players, notify, on
 
   return (
     <>
-      <TvStatus game={game} quiz={quiz} teams={teamsState?.teams || []} notify={notify} onCancel={toLobby} />
+      <TvStatus game={game} quiz={quiz} notify={notify} onCancel={toLobby} />
 
       {status === 'idle' && <NextUp game={game} notify={notify} />}
       {status === 'live' && (
@@ -825,13 +846,6 @@ export default function AdminGames({ game, quiz, teamsState, players, notify, on
           onLobby={() => {
             if (window.confirm('Cancel this round without drawing anyone?')) toLobby()
           }}
-        />
-      )}
-      {(status === 'countdown' || status === 'live') && (
-        <DrinkerPanel
-          teams={teamsState?.teams || []}
-          notify={notify}
-          note="Picked automatically. Tap a name to reroll it, e.g. if they don't drink."
         />
       )}
       {status === 'results' && (

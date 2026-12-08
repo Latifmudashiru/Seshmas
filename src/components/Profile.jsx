@@ -5,7 +5,7 @@ import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
 import SocialButtons from './SocialButtons'
 import TeamModal from './TeamModal'
-import { IconBack, IconShot } from './Icons'
+import { IconBack } from './Icons'
 
 export default function Profile({ playerId, viewerId, onBack, onOpenProfile, teamsState, isAdmin = false }) {
   const { players, loaded } = usePlayers()
@@ -115,11 +115,6 @@ export default function Profile({ playerId, viewerId, onBack, onOpenProfile, tea
                 <span className="section-caption-tag" style={{ color: 'var(--gold)', fontFamily: 'var(--font-heading)', letterSpacing: '0.14em' }}>
                   TOURNAMENT ALLIANCE
                 </span>
-                {isAdmin && (playerTeam?.drinker_id === player.id || playerTeam?.drinker2_id === player.id) && (
-                  <span className="team-drinker-pill">
-                    <IconShot size={12} /> Designated Drinker
-                  </span>
-                )}
               </div>
 
               {playerTeam ? (

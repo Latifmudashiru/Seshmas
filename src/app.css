@@ -1707,31 +1707,6 @@
   transition: width 0.3s ease;
 }
 
-.drinker-info-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid var(--border-subtle);
-}
-
-.drinker-icon-wrap {
-  color: #FFA585;
-  display: grid;
-  place-items: center;
-}
-
-.drinker-text {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.drinker-text strong {
-  color: var(--gold-light);
-}
-
 .team-roster-preview {
   display: flex;
   flex-direction: column;
@@ -1772,17 +1747,6 @@
 
 .roster-avatar-chip:active { transform: scale(0.92); }
 
-.drinker-badge-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #FF6B35;
-  border: 1.5px solid #080304;
-}
-
 .empty-roster-msg {
   font-size: 12px;
   color: var(--text-tertiary);
@@ -1816,17 +1780,6 @@
   color: var(--text-primary);
 }
 
-.chip-drinker {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  background: rgba(255, 107, 53, 0.15);
-  border: 1px solid rgba(255, 107, 53, 0.35);
-  color: #FFA585;
-}
-
 .member-actions-part {
   display: flex;
   align-items: center;
@@ -1837,17 +1790,6 @@
   font-size: 12px;
   color: var(--gold-light);
   font-weight: 600;
-}
-
-.btn-set-drinker {
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: rgba(255, 107, 53, 0.12);
-  border: 1px solid rgba(255, 107, 53, 0.3);
-  color: #FFA585;
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .team-action-row {
@@ -2068,26 +2010,6 @@
   letter-spacing: 0.04em;
 }
 
-.drinker-rules-card {
-  padding: 18px;
-  margin-bottom: 18px;
-}
-
-.drinker-rules-heading {
-  font-family: var(--font-heading);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--gold-light);
-  letter-spacing: 0.06em;
-  margin-bottom: 12px;
-}
-
-.drinker-rules-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .rule-item {
   display: flex;
   gap: 10px;
@@ -2266,16 +2188,6 @@
   border: 1px solid var(--border-gold);
   padding: 3px 10px;
   border-radius: var(--radius-full);
-}
-
-.dash-team-drinker-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--border-subtle);
 }
 
 .dash-no-team-card {
@@ -2945,14 +2857,6 @@
   color: var(--text-tertiary);
 }
 
-.peek-drinker-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  color: #FFA5B2;
-}
-
 .peek-empty-text {
   font-size: 12px;
   font-style: italic;
@@ -2985,20 +2889,6 @@
 .peek-member-avatar-wrap {
   position: relative;
   flex-shrink: 0;
-}
-
-.drinker-icon-tag {
-  position: absolute;
-  bottom: -2px;
-  right: -2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #E63946;
-  color: #FFF;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid #000;
 }
 
 .peek-member-info {
@@ -3168,18 +3058,6 @@
 
 .btn-team-join-sm:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
-}
-
-.team-drinker-strip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: #FFA5B2;
-  background: rgba(230, 57, 70, 0.1);
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
-  align-self: flex-start;
 }
 
 .team-pfps-preview-row {
@@ -3381,19 +3259,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.team-drinker-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  color: #FFA5B2;
-  background: rgba(230, 57, 70, 0.15);
-  border: 1px solid rgba(230, 57, 70, 0.3);
-  padding: 2px 7px;
-  border-radius: var(--radius-full);
 }
 
 .profile-team-info {
@@ -4181,6 +4046,14 @@
 }
 .no-drink-fine:hover,
 .no-drink-fine.is-on { color: var(--gold-light); }
+.no-drink-fine-note {
+  margin: 0 auto;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  color: #d9ff9e;
+}
 .no-drink-fine input {
   position: absolute;
   opacity: 0;

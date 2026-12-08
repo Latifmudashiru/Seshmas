@@ -47,11 +47,13 @@ Admins can promote or demote other guests from **Admin -> Guests**. Admins get a
 
 - **Games**: pick a game and a countdown (3-60 s) to start a round. Every guest phone locks to a synced countdown,
   then a "Game on" screen (or the Sesh Quiz for the quiz game, which starts by itself). To end the round choose the
-  losing team, an optional winner (+ points) and how many players to draw; the app draws that many random members of
-  the losing team (`crypto.getRandomValues`) and shows them on every phone. Re-draw and "Back to lobby" are there too.
+  losing team (plus an optional winner and points). The app draws 2 random members of the losing team (everyone if it
+  has fewer; the admin can change the number) with `crypto.getRandomValues` and shows them on every phone and the TV.
+  Everyone on the team can be drawn: guests who ticked "I don't drink" at sign-up take a shot of vinegar instead of
+  drinking, and are tagged "Vinegar shot" everywhere (the others "Drink"). Re-draw and "Back to lobby" are there too.
   You can also add, edit, hide, reorder and delete games.
 - **Scores**: team totals, the individual quiz leaderboard, round history, manual +/- points for a team, reset (clears team and individual points). Only the Sesh Quiz awards individual points; every other game scores teams only.
-- **Teams**: create, edit and delete teams (name, a preset color, optional tagline), shuffle everyone across the teams that exist, add late arrivals, move a guest to any team (or none) by hand, set each team's dedicated drinker. There are no built-in teams.
+- **Teams**: create, edit and delete teams (name, a preset color, optional tagline), shuffle everyone across the teams that exist, add late arrivals, move a guest to any team (or none) by hand. There are no built-in teams.
 - **Guests**: promote/demote admins, remove a guest.
 - **Quiz**: open the quiz controls or edit the questions.
 - **TV**: open the big-screen display and choose what it shows while no game is running (see below).

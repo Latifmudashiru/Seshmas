@@ -4,7 +4,6 @@ import { supabase } from '../../supabase'
 import { MAX_TEAMS, TEAM_NAME_MAX, TEAM_TAGLINE_MAX, createTeam, deleteTeam, movePlayer, randomSymbol, updateTeam } from '../../teamActions'
 import TeamSymbol from '../TeamSymbol'
 import Avatar from '../Avatar'
-import DrinkerPanel from './DrinkerPanel'
 
 // ---------- create / edit form ----------
 
@@ -66,7 +65,7 @@ function TeamForm({ initial, onSave, onCancel, submitLabel }) {
 
 // ---------- the section ----------
 
-// Create and edit teams, shuffle, late arrivals, move a player by hand, set each drinker.
+// Create and edit teams, shuffle, late arrivals, move a player by hand.
 export default function AdminTeams({ teamsState, players, notify, onOpenProfile }) {
   const [busy, setBusy] = useState(null) // 'shuffle' | 'assign' | null
   const [adding, setAdding] = useState(false)
@@ -115,7 +114,7 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
 
   async function handleShuffle() {
     const ok = window.confirm(
-      `Shuffle all ${playerCount} guests into ${teams.length} ${teams.length === 1 ? 'team' : 'teams'}? Current teams will be replaced and dedicated drinkers cleared.`,
+      `Shuffle all ${playerCount} guests into ${teams.length} ${teams.length === 1 ? 'team' : 'teams'}? Current teams will be replaced.`,
     )
     if (!ok) return
     setBusy('shuffle')
@@ -225,8 +224,6 @@ export default function AdminTeams({ teamsState, players, notify, onOpenProfile 
           </button>
         )}
       </div>
-
-      {teamsReady && <DrinkerPanel teams={teams} notify={notify} />}
 
       {/* Shuffle + late arrivals */}
       <div className="host-card luxury-card">

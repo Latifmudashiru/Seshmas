@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import TeamSymbol from './TeamSymbol'
 import { motion, AnimatePresence } from 'framer-motion'
 import Avatar from './Avatar'
-import { IconShot, IconCheck, IconTrophy } from './Icons'
+import { IconCheck, IconTrophy } from './Icons'
 
 // Enter / Space activate a div that acts as a button.
 const onKey = (fn) => (e) => {
@@ -156,11 +156,6 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                     >
                       <div className="peek-roster-header">
                         <span className="peek-roster-label">TEAM MEMBERS & ROSTER</span>
-                        {isAdmin && team.drinkers?.length > 0 && (
-                          <span className="peek-drinker-badge">
-                            <IconShot size={12} /> Drinkers: <strong>{team.drinkerNames}</strong>
-                          </span>
-                        )}
                       </div>
 
                       {team.members.length === 0 ? (
@@ -182,19 +177,12 @@ export default function TeamModal({ isOpen, onClose, teamsState, onOpenProfile, 
                             >
                               <div className="peek-member-avatar-wrap">
                                 <Avatar player={member} size={42} />
-                                {isAdmin && member.isDrinker && (
-                                  <span className="drinker-icon-tag" title="Designated Drinker">
-                                    <IconShot size={10} />
-                                  </span>
-                                )}
                               </div>
                               <div className="peek-member-info">
                                 <span className="peek-member-name">
                                   {member.name} {member.id === me?.id && '(You)'}
                                 </span>
-                                <span className="peek-member-sub">
-                                  {isAdmin && member.isDrinker ? 'Dedicated Drinker' : 'Team member'}
-                                </span>
+                                <span className="peek-member-sub">Team member</span>
                               </div>
                             </div>
                           ))}

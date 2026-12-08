@@ -229,20 +229,6 @@
   padding: 10px 0;
 }
 
-.admin-drinker-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.admin-drinker-label .admin-select {
-  min-height: 38px;
-  font-size: 14px;
-  flex: 1;
-}
-
 /* ---------- Guests ---------- */
 .admin-guest-row {
   display: flex;
@@ -642,85 +628,6 @@
   letter-spacing: 0.16em;
 }
 
-/* results reveal */
-.gl-results {
-  gap: 12px;
-}
-
-.gl-winner {
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.gl-winner strong {
-  font-family: var(--font-heading);
-}
-
-.gl-loser {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 0 6px;
-}
-
-.gl-loser-label {
-  font-family: var(--font-heading);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  color: var(--text-tertiary);
-}
-
-.gl-loser-name {
-  font-family: var(--font-display);
-  font-size: clamp(34px, 11vw, 56px);
-  line-height: 1.05;
-  overflow-wrap: anywhere;
-  text-shadow: 0 0 30px currentColor;
-}
-
-.gl-drawn-label {
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  color: var(--gold-light);
-}
-
-.gl-me {
-  font-family: var(--font-heading);
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--gold-highlight);
-}
-
-.gl-picked {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px 14px;
-}
-
-.gl-picked-item {
-  width: 96px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.gl-picked-item strong {
-  font-size: 14px;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-
-.gl-picked-item.is-me > :first-child {
-  box-shadow: 0 0 0 3px var(--gold), var(--glow-gold-intense);
-  border-radius: 50%;
-}
-
 /* guest Instagram list */
 .gl-ig {
   flex: 1;
@@ -807,7 +714,6 @@
   border-color: #fff;
   box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 2px rgba(0, 0, 0, 0.35);
 }
-
 
 .admin-team-edit {
   flex: 1;
@@ -1093,90 +999,6 @@
   color: #fff4cf;
 }
 .team-rank-points small { font-size: 11px; font-family: var(--font-body); color: var(--text-secondary); }
-
-/* Dedicated drinkers panel (compact) */
-.drinker-panel { padding-top: 14px; padding-bottom: 14px; }
-.drinker-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.drinker-panel-head .dash-section-title { margin: 0; font-size: 15px; }
-.drinker-panel-choose {
-  flex: none;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(244, 219, 141, 0.7);
-  background: linear-gradient(135deg, #f4db8d, #dda83a);
-  color: #2a1404;
-  font-family: var(--font-heading);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 0.1s ease, filter 0.15s ease;
-}
-.drinker-panel-choose:hover { filter: brightness(1.08); }
-.drinker-panel-choose:active { transform: scale(0.95); }
-.drinker-panel-choose:disabled { opacity: 0.45; cursor: default; transform: none; }
-.drinker-panel-note {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.drinker-panel-note.is-warn { color: #ffb4a8; }
-.drinker-panel-list {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.drinker-panel-team {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 6px 0;
-  border-top: 1px solid rgba(221, 168, 58, 0.12);
-}
-.drinker-panel-team:first-child { border-top: 0; }
-.drinker-panel-name {
-  font-size: 13px;
-  min-width: 0;
-  flex: 1 1 90px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.drinker-panel-slots {
-  display: flex;
-  gap: 6px;
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.drinker-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 120px;
-  padding: 5px 8px 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(221, 168, 58, 0.35);
-  background: rgba(0, 0, 0, 0.3);
-  color: #fff4e6;
-  font-size: 12px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
-}
-.drinker-chip:hover { border-color: rgba(244, 219, 141, 0.8); background: rgba(221, 168, 58, 0.12); }
-.drinker-chip:active { transform: scale(0.95); }
-.drinker-chip.is-empty { color: var(--text-secondary); border-style: dashed; }
-.drinker-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drinker-chip-icon { flex: none; color: var(--gold-light); font-size: 13px; }
 
 /* Teams list (compact rows) */
 .team-compact-row {
@@ -1476,25 +1298,6 @@
 .er-go { min-height: 54px; }
 
 .er-team.is-dim { opacity: 0.55; }
-.er-drinkers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.er-drinkers li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px 4px 4px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--team) 60%, transparent);
-  background: color-mix(in srgb, var(--team) 14%, transparent);
-  font-size: 13px;
-  color: #fff4e6;
-}
 
 /* Next game card: start the up-next game right away */
 .next-start-now {
@@ -1587,55 +1390,7 @@
   color: var(--gold-light);
 }
 
-/* "You're drinking" - big and unmissable for the guest who is drinking */
-.gl-you-drink {
-  margin: auto;
-  width: min(100%, 420px);
-  padding: 28px 22px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-  border-radius: 24px;
-  border: 2px solid var(--team);
-  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--team) 28%, transparent), rgba(12, 4, 6, 0.92) 70%);
-  box-shadow: 0 0 40px color-mix(in srgb, var(--team) 40%, transparent), 0 16px 40px rgba(0, 0, 0, 0.55);
-}
-.gl-you-drink-icon {
-  color: var(--gold-highlight, var(--gold-light));
-  filter: drop-shadow(0 0 14px rgba(244, 200, 110, 0.55));
-}
-.gl-you-drink-kicker {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.28em;
-  color: var(--gold);
-}
-.gl-you-drink-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 1.1;
-  color: var(--gold-light);
-}
-.gl-you-drink-team {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0 0;
-  font-family: var(--font-heading);
-  font-size: 18px;
-  font-weight: 800;
-}
-.gl-you-drink-sub {
-  margin: 2px 0 0;
-  font-size: 14px;
-  color: var(--text-secondary);
-  max-width: 300px;
-}
-
-/* ---------- game over (winner mode): the guest's own verdict first ---------- */
+/* ---------- round over: the guest's own verdict first, then who was drawn ---------- */
 .gl-over {
   margin: auto 0;
   width: 100%;
@@ -1703,12 +1458,21 @@
   letter-spacing: 0.06em;
   box-shadow: 0 0 30px rgba(244, 200, 110, 0.45);
 }
+.gl-verdict-drink.is-vinegar {
+  padding: 12px 20px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #d6f58a, #8fc43c);
+  color: #12240a;
+  font-size: 22px;
+  line-height: 1.1;
+  box-shadow: 0 0 30px rgba(160, 215, 80, 0.45);
+}
 .gl-verdict-sub {
   margin: 4px 0 0;
   font-size: 14px;
   color: var(--text-secondary);
 }
-.gl-over-winner {
+.gl-over-line {
   margin: 0;
   display: flex;
   align-items: center;
@@ -1717,7 +1481,7 @@
   font-size: 14px;
   color: var(--text-secondary);
 }
-.gl-over-winner strong {
+.gl-over-line strong {
   font-family: var(--font-heading);
   font-size: 16px;
 }
@@ -1732,34 +1496,34 @@
   letter-spacing: 0.26em;
   color: var(--gold);
 }
-.gl-over-teams {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.gl-over-team {
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--team) 55%, transparent);
-  border-left: 4px solid var(--team);
-  background: rgba(10, 4, 5, 0.7);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-}
-.gl-over-team-name {
-  display: flex;
-  align-items: center;
-  font-family: var(--font-heading);
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--team);
-}
 .gl-over-people {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.gl-over-person-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gl-over-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.gl-over-tag.is-drink {
+  color: #2a1404;
+  background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
+}
+.gl-over-tag.is-vinegar {
+  color: #d9ff9e;
+  background: rgba(140, 200, 60, 0.16);
+  border: 1px solid rgba(170, 225, 90, 0.7);
 }
 .gl-over-person {
   display: inline-flex;

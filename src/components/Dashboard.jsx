@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import TeamSymbol from './TeamSymbol'
 import { motion } from 'framer-motion'
-import { IconTeams, IconGuests, IconQR, IconShot, IconTrophy } from './Icons'
+import { IconTeams, IconGuests, IconQR, IconTrophy } from './Icons'
 
 export default function Dashboard({ guestName, guestCount, onNavigate, teamsState, isAdmin = false, onOpenAdmin, game }) {
   const myTeam = teamsState?.myTeam
@@ -77,7 +77,7 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
         </div>
       </div>
 
-      {/* SECTION 3: My Team & Dedicated Drinker Status */}
+      {/* SECTION 3: My Team status */}
       <div className="dash-section-wrap">
         <div className="section-title-row">
           <h2 className="dash-section-title">Team Status</h2>
@@ -102,17 +102,6 @@ export default function Dashboard({ guestName, guestCount, onNavigate, teamsStat
                 </div>
               )}
             </div>
-
-            {/* drinkers are drawn when a game starts and revealed on the TV: never shown to guests,
-                and only to admins once they have actually been picked */}
-            {isAdmin && myTeam.drinkerNames && (
-              <div className="dash-team-drinker-row">
-                <span className="drinker-icon-wrap"><IconShot size={14} /></span>
-                <span className="drinker-text">
-                  Dedicated Drinkers: <strong>{myTeam.drinkerNames}</strong>
-                </span>
-              </div>
-            )}
 
             <div className="dash-team-action-bar">
               <button

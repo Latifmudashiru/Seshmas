@@ -95,21 +95,10 @@ export async function deleteTeam(client, id) {
 }
 
 // Put a player on a team (or on no team with teamId = null). Never blocked by team size.
-// If they were their old team's dedicated drinker, that team loses its drinker.
 export async function movePlayer(client, playerId, teamId) {
   try {
-    const { data: before, error: readErr } = await client.from('players').select('id,team_id').eq('id', playerId).maybeSingle()
-    if (readErr) return { error: msg(readErr) }
-    const oldTeam = before?.team_id || null
     const { error } = await client.from('players').update({ team_id: teamId || null }).eq('id', playerId)
-    if (error) return { error: msg(error) }
-    if (oldTeam && oldTeam !== (teamId || null)) {
-      for (const col of ['drinker_id', 'drinker2_id']) {
-        const { error: dErr } = await client.from('teams').update({ [col]: null }).eq('id', oldTeam).eq(col, playerId)
-        if (dErr) return { error: msg(dErr) }
-      }
-    }
-    return { error: null }
+    return { error: msg(error) }
   } catch (e) {
     return { error: msg(e) }
   }

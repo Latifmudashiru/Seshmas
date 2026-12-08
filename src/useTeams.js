@@ -59,24 +59,15 @@ export function useTeams(playerId) {
     return map
   }, [teamScores])
 
-  // Enhanced teams with members, scores, and drinker info
+  // Enhanced teams with members and scores
   const enrichedTeams = useMemo(() => {
     const enriched = teams.map((team) => {
       const members = players
         .filter((p) => p.team_id === team.id)
-        .map((p) => ({
-          ...p,
-          isDrinker: team.drinker_id === p.id || team.drinker2_id === p.id,
-        }))
         .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 
       const totalPoints = teamTotals[team.id] || 0
       const isMyTeam = team.id === myTeamId
-      const drinkers = [team.drinker_id, team.drinker2_id]
-        .map((id) => members.find((m) => m.id === id))
-        .filter(Boolean)
-      const drinker = drinkers[0] || null
-      const drinkerNames = drinkers.map((d) => d.name).join(' & ')
 
       return {
         ...team,
@@ -84,9 +75,6 @@ export function useTeams(playerId) {
         memberCount: members.length,
         isMyTeam,
         totalPoints,
-        drinker,
-        drinkers,
-        drinkerNames,
       }
     })
     // Stable team order (never by points) so the order can't leak the standings to guests.
@@ -106,18 +94,6 @@ export function useTeams(playerId) {
   const shuffleTeams = useCallback(() => runShuffleTeams(supabase), [])
   const assignUnassigned = useCallback(() => runAssignUnassigned(supabase), [])
 
-  // Designate dedicated drinker
-  const setDedicatedDrinker = useCallback(
-    async (teamId, targetPlayerId, slot = 1) => {
-      const { error } = await supabase
-        .from('teams')
-        .update({ [slot === 2 ? 'drinker2_id' : 'drinker_id']: targetPlayerId })
-        .eq('id', teamId)
-      return { error }
-    },
-    [],
-  )
-
   return {
     teams: enrichedTeams,
     myTeam: enrichedTeams.find((t) => t.isMyTeam) || null,
@@ -128,6 +104,5 @@ export function useTeams(playerId) {
     teamsReady: teams.length > 0,
     shuffleTeams,
     assignUnassigned,
-    setDedicatedDrinker,
   }
 }

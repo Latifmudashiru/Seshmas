@@ -5,8 +5,7 @@
 // Transitions use compare-and-set on game_state.version (same pattern as quiz_state), so two
 // admins pressing the same button can't both move the round: the loser gets `applied: false`.
 import { uuid } from './uuid.js'
-import { clampCountdown, pickRandom } from './gameLogic.js'
-import { chooseDrinkers } from './teamShuffle.js'
+import { DEFAULT_DRAW, clampCountdown, pickRandom } from './gameLogic.js'
 
 export const GAME_STATE_ID = 1
 
@@ -117,8 +116,6 @@ export async function startCountdown(client, state, game, seconds) {
       next_game_at: null, // the scheduled time is used up once the game actually starts
     })
     if (!res.applied) await client.from('game_rounds').delete().eq('id', roundId)
-    // every game gets two new dedicated drinkers per team, picked now and rolled on the TV
-    else await chooseDrinkers(client)
     return { error: res.error, applied: res.applied, roundId: res.applied ? roundId : null }
   } catch (e) {
     return { error: msg(e), applied: false }
@@ -158,23 +155,29 @@ export async function advanceToLive(client, state) {
   }
 }
 
-// live -> results (first draw) or a re-draw while on results. Picks `pickCount` distinct random
-// members of the losing team with crypto.getRandomValues and saves everything on game_rounds.
-// The winner's team points are written once, on the first draw.
+// live -> results (first draw) or a re-draw while on results. Picks `pickCount` (default 2)
+// distinct random members of the losing team with crypto.getRandomValues, everyone if the team is
+// smaller, and saves everything on game_rounds. Every member can be drawn, including guests who
+// don't drink (they take a vinegar shot instead, see penaltyOf). The winner's team points are
+// written once, on the first draw (a winner is optional).
 export async function drawRound(client, state, opts, rand) {
   try {
     if (!state || (state.status !== 'live' && state.status !== 'results') || !state.round_id) {
       return { error: 'There is no round to end.', applied: false }
     }
-    const { loserTeamId, winnerTeamId = null, winnerPoints = 0, memberIds = [], pickCount } = opts || {}
+    const { loserTeamId, winnerTeamId = null, winnerPoints = 0, pickCount = DEFAULT_DRAW } = opts || {}
     if (!loserTeamId) return { error: 'Choose the losing team.', applied: false }
     if (winnerTeamId && winnerTeamId === loserTeamId) return { error: 'Winner and loser must be different teams.', applied: false }
     const n = Math.floor(Number(pickCount))
     if (!Number.isFinite(n) || n < 1) return { error: 'Pick at least 1 player.', applied: false }
-    if (!memberIds.length) return { error: 'The losing team has no players.', applied: false }
-    if (n > memberIds.length) return { error: `The losing team only has ${memberIds.length} players.`, applied: false }
 
-    const picked = pickRandom(memberIds, n, rand)
+    // read the team fresh so a late joiner or a move since the screen loaded is counted
+    const mem = await client.from('players').select('id').eq('team_id', loserTeamId)
+    if (mem.error) return { error: msg(mem.error), applied: false }
+    const memberIds = (mem.data || []).map((m) => m.id)
+    if (!memberIds.length) return { error: 'The losing team has no players.', applied: false }
+
+    const picked = pickRandom(memberIds, Math.min(n, memberIds.length), rand)
     const first = state.status === 'live'
     const patch = first
       ? {
@@ -203,40 +206,6 @@ export async function drawRound(client, state, opts, rand) {
       return { error: res.error, applied: res.applied, picked }
     }
     return { error: null, applied: true, picked }
-  } catch (e) {
-    return { error: msg(e), applied: false }
-  }
-}
-
-// live -> results the simple way: an admin picks the winning team (or none) and the dedicated
-// drinkers of every other team drink. No losing team and no random draw.
-export async function endWithWinner(client, state, opts) {
-  try {
-    if (!state || state.status !== 'live' || !state.round_id) return { error: 'There is no game running.', applied: false }
-    const { winnerTeamId = null, winnerPoints = 0, drinkerIds = [] } = opts || {}
-    const picked = [...new Set(drinkerIds.filter(Boolean))]
-    const upd = await client
-      .from('game_rounds')
-      .update({
-        loser_team_id: null,
-        winner_team_id: winnerTeamId || null,
-        pick_count: picked.length,
-        picked_player_ids: picked,
-        ended_at: new Date().toISOString(),
-      })
-      .eq('id', state.round_id)
-    if (upd.error) return { error: msg(upd.error), applied: false }
-    const del = await client.from('team_scores').delete().eq('round_id', state.round_id)
-    if (del.error) return { error: msg(del.error), applied: false }
-    const pts = Math.round(Number(winnerPoints) || 0)
-    if (winnerTeamId && pts !== 0) {
-      const ts = await client
-        .from('team_scores')
-        .insert({ team_id: winnerTeamId, round_id: state.round_id, points: pts, note: 'Round win' })
-      if (ts.error) return { error: msg(ts.error), applied: false }
-    }
-    const res = await cas(client, state, { status: 'results' })
-    return { error: res.error, applied: res.applied, picked }
   } catch (e) {
     return { error: msg(e), applied: false }
   }

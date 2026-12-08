@@ -10,7 +10,6 @@ import {
   deleteGame,
   setNextGame,
   drawRound,
-  endWithWinner,
   fetchGameState,
   fetchGames,
   fetchRound,
@@ -225,7 +224,6 @@ export function useGame({ isAdmin, autoRun = false }) {
         return res
       },
       draw: (opts) => exec(() => drawRound(supabase, stateRef.current, opts)),
-      endWinner: (opts) => exec(() => endWithWinner(supabase, stateRef.current, opts)),
       lobby: () => exec(() => backToLobby(supabase, stateRef.current)),
       refresh: async () => {
         await Promise.all([loadState(), loadGames(), loadRound()])
@@ -272,7 +270,7 @@ export function useGame({ isAdmin, autoRun = false }) {
   }, [activeGames, playedIds, status, state])
 
   // Scheduled next game: 5 seconds before its time the round starts by itself with a countdown
-  // that ends exactly on time (phones 5..1, then "Look at the TV"; TV countdown, reveal, drinkers).
+  // that ends exactly on time (phones 5..1, then "Look at the TV"; TV countdown, then the game reveal).
   const scheduledAt = state?.next_game_at || null
   const autoLeft = useNextGameClock(scheduledAt, offsetMs, drives && status === 'idle' && !!nextGame)
   const autoFired = useRef(null)

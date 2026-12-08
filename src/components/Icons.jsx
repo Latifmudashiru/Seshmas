@@ -60,6 +60,15 @@ export const IconShot = make(
   </>,
 )
 
+// A small vinegar bottle: what a drawn guest who doesn't drink takes a shot of instead.
+export const IconVinegar = make(
+  <>
+    <path d="M9.5 2.5h5" />
+    <path d="M10.5 2.5v3.6c0 .7-.4 1.2-.9 1.8C8.6 9 8 10 8 11.4V19a2.5 2.5 0 0 0 2.5 2.5h3A2.5 2.5 0 0 0 16 19v-7.6c0-1.4-.6-2.4-1.6-3.5-.5-.6-.9-1.1-.9-1.8V2.5" />
+    <path d="M8 13.5c1.3-1 2.7-1 4 0s2.7 1 4 0" />
+  </>,
+)
+
 export const IconChat = make(
   <path d="M20.5 11.5c0 4.1-3.6 7-8.5 7-1 0-1.9-.1-2.8-.3L4.5 20l1.2-3.7C4.3 15.1 3.5 13.4 3.5 11.5c0-4.1 3.6-7 8.5-7s8.5 2.9 8.5 7z" />,
 )

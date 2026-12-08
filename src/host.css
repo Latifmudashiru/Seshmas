@@ -165,14 +165,6 @@
   text-overflow: ellipsis;
 }
 
-.host-team-drinker {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .host-team-count {
   flex: none;
   font-size: 12px;
@@ -207,6 +199,31 @@
 
 .host-person-row:active {
   background: rgba(255, 255, 255, 0.05);
+}
+
+/* what a drawn guest takes: a drink, or a vinegar shot for someone who doesn't drink */
+.host-penalty {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.host-penalty.is-drink {
+  color: #2a1404;
+  background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
+}
+
+.host-penalty.is-vinegar {
+  color: #d9ff9e;
+  background: rgba(140, 200, 60, 0.16);
+  border: 1px solid rgba(170, 225, 90, 0.7);
 }
 
 .host-person-name {
