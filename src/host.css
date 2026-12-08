@@ -201,7 +201,7 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* what a drawn guest takes: a drink, or a vinegar shot for someone who doesn't drink */
+/* tag next to a drawn guest */
 .host-penalty {
   flex: none;
   display: inline-flex;
@@ -218,12 +218,6 @@
 .host-penalty.is-drink {
   color: #2a1404;
   background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
-}
-
-.host-penalty.is-vinegar {
-  color: #d9ff9e;
-  background: rgba(140, 200, 60, 0.16);
-  border: 1px solid rgba(170, 225, 90, 0.7);
 }
 
 .host-person-name {

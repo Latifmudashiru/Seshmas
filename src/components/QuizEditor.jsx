@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_TIME_LIMIT_S,
-  KAHOOT_SEED_QUESTIONS,
   OPTION_LETTERS,
   OPTION_MAX,
   PROMPT_MAX,
-  QUIZ_SET_KAHOOT,
   SEED_QUESTIONS,
   validateQuestion,
 } from '../quizLogic'
 import { IconBack } from './Icons'
-import QuizSetToggle from './QuizSetToggle'
 
 const TIME_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120]
 
@@ -157,7 +154,7 @@ function QuestionForm({ initial, locked, onSave, onCancel }) {
 }
 
 export default function QuizEditor({ quiz, isAdmin, onBack }) {
-  const { questions, status, loaded, available, actions, busy, selectedSet, setSelectedSet, quizTitle } = quiz
+  const { questions, status, loaded, available, actions, busy, quizTitle } = quiz
   const [form, setForm] = useState(null) // null | draft (id null = new, shown on top)
   const [notice, setNotice] = useState(null)
   const timer = useRef(null)
@@ -245,7 +242,7 @@ export default function QuizEditor({ quiz, isAdmin, onBack }) {
 
   const off = locked || busy
   const n = questions.length
-  const sampleCount = (selectedSet === QUIZ_SET_KAHOOT ? KAHOOT_SEED_QUESTIONS : SEED_QUESTIONS).length
+  const sampleCount = SEED_QUESTIONS.length
 
   return (
     <div className="profile-view quiz-view">
@@ -264,17 +261,6 @@ export default function QuizEditor({ quiz, isAdmin, onBack }) {
               {notice}
             </div>
           )}
-
-          <div className="quiz-set-toggle-wrap">
-            <QuizSetToggle
-              value={selectedSet}
-              onChange={(set) => {
-                setForm(null)
-                setSelectedSet(set)
-              }}
-              disabled={locked}
-            />
-          </div>
 
           <div className="quiz-list-head">
             <h2 className="dash-section-title">{n === 1 ? '1 question' : `${n} questions`}</h2>

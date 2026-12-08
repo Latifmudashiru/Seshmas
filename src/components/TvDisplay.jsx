@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { IconFlame, IconHorse, IconSkull, IconTrendDown, IconVinegar } from './Icons'
+import { IconFlame, IconHorse, IconSkull, IconTrendDown } from './Icons'
 import TeamSymbol from './TeamSymbol'
 import { AnimatePresence, motion } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
 import { DEMO_MODE, PARTY_CODE } from '../supabase'
 import { MOCK_PARTY_CODE } from '../mockData'
-import { OPTION_LETTERS, rankScores } from '../quizLogic'
-import { PENALTY_LABEL, penaltyOf } from '../gameLogic'
+import { OPTION_LETTERS, QUIZ_TITLE, rankScores } from '../quizLogic'
 import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
 import { useGame } from '../useGame'
@@ -202,17 +201,6 @@ function GameReveal({ game }) {
   )
 }
 
-// What a drawn guest takes: "Drink", or "Vinegar shot" for someone who doesn't drink.
-function PenaltyTag({ player }) {
-  const penalty = penaltyOf(player)
-  return (
-    <span className={`tv-picked-tag is-${penalty}`}>
-      {penalty === 'vinegar' && <IconVinegar size="1em" />}
-      {PENALTY_LABEL[penalty]}
-    </span>
-  )
-}
-
 function Results({ game, players, teams, size }) {
   const { round, title } = game
   const loser = round?.loser_team_id ? teams.find((t) => t.id === round.loser_team_id) : null
@@ -251,9 +239,13 @@ function Results({ game, players, teams, size }) {
           {loser.name}
         </h1>
       </motion.div>
-      <p className="tv-label tv-label-gold">
-        {picked.length === 1 ? 'Drawn to take the forfeit' : `${picked.length} drawn to take the forfeit`}
-      </p>
+      {picked.length === 0 ? (
+        <p className="tv-label tv-label-gold">No drinkers on {loser.name}</p>
+      ) : (
+        <p className="tv-label tv-label-gold">
+          {picked.length === 1 ? 'Drawn to take the forfeit' : `${picked.length} drawn to take the forfeit`}
+        </p>
+      )}
       <ul className="tv-picked" key={drawKey}>
         {picked.map((p, i) => (
           <motion.li
@@ -265,7 +257,7 @@ function Results({ game, players, teams, size }) {
           >
             <Avatar player={p} size={avatar} />
             <strong>{p.name}</strong>
-            <PenaltyTag player={p} />
+            <span className="tv-picked-tag is-drink">Drink</span>
           </motion.li>
         ))}
       </ul>
@@ -312,10 +304,10 @@ function QuestionScreen({ quiz }) {
 }
 
 // Kahoot-style: the answer first, then the leaderboard (top 5, streaks, drops, stinkers). While the
-// Kahoot auto-advance is running the reveal only lasts a few seconds, so the answer is shown briefly.
+// auto-advance is running the reveal only lasts a few seconds, so the answer is shown briefly.
 const ANSWER_HOLD_MS = 5000
 const ANSWER_HOLD_AUTO_MS = 2500
-// Finale: star players first, then the team totals (the result that counts).
+// Finale: star players first, then the team point (the result that counts).
 const STARS_HOLD_MS = 10000
 
 // true once `ms` has passed since mount (quiz screens remount per question, so no reset needed)
@@ -461,7 +453,7 @@ function QuizLeaderboard({ quiz, teams }) {
   )
 }
 
-// "Next question in N" while a Kahoot run is about to move on by itself (nothing when it won't).
+// "Next question in N" while the quiz is about to move on by itself (nothing when it won't).
 function NextIn({ quiz }) {
   const left = useNextQuestionCountdown(quiz)
   if (left == null) return null
@@ -505,7 +497,7 @@ function AnswerReveal({ quiz }) {
 }
 
 function RevealScreen({ quiz, teams }) {
-  const showBoard = useAfter(quiz.isKahoot && quiz.autoAdvance ? ANSWER_HOLD_AUTO_MS : ANSWER_HOLD_MS)
+  const showBoard = useAfter(quiz.autoAdvance ? ANSWER_HOLD_AUTO_MS : ANSWER_HOLD_MS)
   if (!quiz.currentQuestion) return <Notice text="This question is no longer available." />
   const board = showBoard && quiz.insights.leaders.length > 0
   return (
@@ -636,43 +628,13 @@ function StarPlayers({ quiz, teams }) {
           delay={1.8}
           tone="stink"
         />
-        <p className="qb-next-hint">{quiz.isKahoot ? 'The team point is coming up…' : 'Team totals coming up…'}</p>
+        <p className="qb-next-hint">The team point is coming up…</p>
       </div>
     </div>
   )
 }
 
-function TeamFinale({ quiz }) {
-  const rows = quiz.teamStandings.map((t) => ({ id: t.team_id, name: t.name, color: t.color, symbol: t.symbol, points: t.points }))
-  const top = quiz.teamStandings[0]
-  const tie = top && quiz.teamStandings.filter((t) => t.rank === 1).length > 1
-  return (
-    <div className="tv-team-final">
-      <span className="tv-kicker">{quiz.quizTitle.toUpperCase()} · FINAL TEAM TOTALS</span>
-      {top && top.points > 0 && (
-        <motion.h1
-          className="tv-team-final-head"
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 1.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {tie ? (
-            "It's a tie at the top!"
-          ) : (
-            <>
-              <span style={{ color: top.color }}><TeamSymbol team={top} />{top.name}</span> win the quiz
-            </>
-          )}
-        </motion.h1>
-      )}
-      <div className="tv-team-final-bars">
-        <Bars rows={rows} empty="No teams yet" />
-      </div>
-    </div>
-  )
-}
-
-// Kahoot finale: no team totals. Shows who the high scorers are and which team wins the point.
+// Finale: no team totals. Shows who the high scorers are and which team wins the point.
 const KAHOOT_TV_ROWS = 10
 
 function KahootFinale({ quiz, teams }) {
@@ -685,7 +647,7 @@ function KahootFinale({ quiz, teams }) {
   const shown = r.highScorers.slice(0, KAHOOT_TV_ROWS)
   return (
     <div className="tv-team-final">
-      <span className="tv-kicker">KAHOOT · HIGH SCORERS</span>
+      <span className="tv-kicker">{quiz.quizTitle.toUpperCase()} · HIGH SCORERS</span>
       <motion.h1
         className="tv-team-final-head"
         initial={{ opacity: 0, scale: 0.8 }}
@@ -742,11 +704,7 @@ function FinishedScreen({ quiz, teams }) {
         transition={{ duration: 0.6 }}
       >
         {showTeams ? (
-          quiz.isKahoot ? (
-            <KahootFinale quiz={quiz} teams={teams} />
-          ) : (
-            <TeamFinale quiz={quiz} />
-          )
+          <KahootFinale quiz={quiz} teams={teams} />
         ) : (
           <StarPlayers quiz={quiz} teams={teams} />
         )}
@@ -855,23 +813,34 @@ function TeamStandings({ teams }) {
   )
 }
 
+// Individual leaderboard: Kahoot Sesh points, every guest listed (0 if they have not scored). A
+// big list for a small party, a two-column list when there are many guests.
+const QUIZBOARD_BIG_ROWS = 8
+const QUIZBOARD_MAX_ROWS = 24
+
 function QuizBoard({ rows }) {
-  const top = rows.slice(0, 8)
+  const big = rows.length <= QUIZBOARD_BIG_ROWS
+  const shown = rows.slice(0, big ? QUIZBOARD_BIG_ROWS : QUIZBOARD_MAX_ROWS)
+  const scored = rows.some((s) => s.points > 0)
   return (
     <div className="tv-board">
-      <span className="tv-kicker">QUIZ · LEADERBOARD</span>
-      {top.length === 0 ? (
-        <p className="tv-muted">No quiz points yet</p>
+      <span className="tv-kicker">{QUIZ_TITLE.toUpperCase()} · POINTS</span>
+      {rows.length === 0 ? (
+        <p className="tv-muted">No guests yet</p>
       ) : (
-        <ol className="tv-rank-list tv-rank-list-lg">
-          {top.map((s) => (
-            <li key={s.player_id}>
-              <span className="tv-rank-num">{s.rank}</span>
-              <span className="tv-rank-name">{s.name}</span>
-              <span className="tv-rank-pts">{s.points}</span>
-            </li>
-          ))}
-        </ol>
+        <>
+          {!scored && <p className="tv-muted">Nobody has scored yet</p>}
+          <ol className={`tv-rank-list ${big ? 'tv-rank-list-lg' : 'tv-rank-list-sm tv-rank-cols'}`}>
+            {shown.map((s) => (
+              <li key={s.player_id}>
+                <span className="tv-rank-num">{s.rank}</span>
+                <span className="tv-rank-name">{s.name}</span>
+                <span className="tv-rank-pts">{s.points}</span>
+              </li>
+            ))}
+          </ol>
+          {rows.length > shown.length && <p className="tv-muted">and {rows.length - shown.length} more guests</p>}
+        </>
       )}
     </div>
   )
@@ -892,7 +861,7 @@ export default function TvDisplay() {
     offsetMs: game.serverOffsetMs,
     clockReady: game.clockReady,
   })
-  // the TV also drives the Kahoot auto-advance (compare-and-set: safe next to the admin phones)
+  // the TV also drives the quiz auto-advance (compare-and-set: safe next to the admin phones)
   useKahootAutoRun(quiz, true)
   const scoreRows = useScores()
   const size = useViewport()

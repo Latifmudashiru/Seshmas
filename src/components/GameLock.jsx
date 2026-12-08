@@ -1,9 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import Avatar from './Avatar'
-import { IconVinegar } from './Icons'
 import Quiz from './Quiz'
 import TeamSymbol from './TeamSymbol'
-import { PENALTY_LABEL, penaltyOf } from '../gameLogic'
 
 // Full-screen takeover for guests while an admin-run round is on (countdown, live, results).
 // It sits above everything and hides the tab bar. No points anywhere.
@@ -138,12 +136,11 @@ export function PreGameLock({ phase, left, title }) {
 }
 
 // Round over: the verdict for THIS guest is the main thing on screen (WINNER / LOSER, and YOU DRINK
-// or TAKE A SHOT OF VINEGAR when they were drawn), then who else was drawn and what they take.
+// when they were drawn), then who else was drawn.
 function RoundOver({ game, players, teams, playerId, loser, winner, picked, drawKey }) {
   const meRow = players.find((p) => p.id === playerId)
   const myTeam = (teams || []).find((t) => t.id === meRow?.team_id) || null
   const iAmDrawn = picked.some((p) => p.id === playerId)
-  const myPenalty = penaltyOf(meRow)
   const verdict = !myTeam ? 'none' : myTeam.id === winner?.id ? 'win' : myTeam.id === loser.id ? 'lose' : 'safe'
   const others = picked.filter((p) => p.id !== playerId)
 
@@ -170,14 +167,14 @@ function RoundOver({ game, players, teams, playerId, loser, winner, picked, draw
         )}
         {iAmDrawn ? (
           <motion.div
-            className={`gl-verdict-drink is-${myPenalty}`}
+            className="gl-verdict-drink"
             role="status"
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.45, type: 'spring', stiffness: 260, damping: 13 }}
           >
-            {myPenalty === 'vinegar' ? <IconVinegar size={36} /> : <ShotIcon size={34} />}
-            <span>{myPenalty === 'vinegar' ? 'TAKE A SHOT OF VINEGAR' : 'YOU DRINK'}</span>
+            <ShotIcon size={34} />
+            <span>YOU DRINK</span>
           </motion.div>
         ) : verdict === 'win' ? (
           <p className="gl-verdict-sub">Your team won. Sit back and enjoy the show!</p>
@@ -199,6 +196,12 @@ function RoundOver({ game, players, teams, playerId, loser, winner, picked, draw
         </p>
       )}
 
+      {picked.length === 0 && (
+        <p className="gl-over-line">
+          No drinkers on <strong style={{ color: loser.color }}>{loser.name}</strong>: nobody is drawn.
+        </p>
+      )}
+
       {others.length > 0 && (
         <section className="gl-over-drinkers">
           <span className="gl-over-label">{iAmDrawn ? 'DRAWN WITH YOU' : 'DRAWN FROM THE LOSING TEAM'}</span>
@@ -208,19 +211,13 @@ function RoundOver({ game, players, teams, playerId, loser, winner, picked, draw
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.7, duration: 0.4 }}
           >
-            {others.map((p) => {
-              const penalty = penaltyOf(p)
-              return (
-                <span key={p.id} className={`gl-over-person is-${penalty}`}>
-                  <Avatar player={p} size={34} />
-                  <span className="gl-over-person-name">{p.name}</span>
-                  <span className={`gl-over-tag is-${penalty}`}>
-                    {penalty === 'vinegar' && <IconVinegar size={12} />}
-                    {PENALTY_LABEL[penalty]}
-                  </span>
-                </span>
-              )
-            })}
+            {others.map((p) => (
+              <span key={p.id} className="gl-over-person">
+                <Avatar player={p} size={34} />
+                <span className="gl-over-person-name">{p.name}</span>
+                <span className="gl-over-tag is-drink">Drink</span>
+              </span>
+            ))}
           </motion.div>
         </section>
       )}

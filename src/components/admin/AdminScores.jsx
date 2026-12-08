@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import TeamSymbol from '../TeamSymbol'
 import { supabase } from '../../supabase'
 import { clearRounds, resetScores } from '../../gameActions'
-import { penaltyOf } from '../../gameLogic'
 import { useRounds } from '../../useRounds'
+import { useScores } from '../../useScores'
+import { QUIZ_TITLE, rankScores } from '../../quizLogic'
 import ScoreSwiper from './ScoreSwiper'
 
 const when = (iso) => {
@@ -11,15 +12,20 @@ const when = (iso) => {
   return Number.isFinite(ms) ? new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''
 }
 
-// Scores are admin-only and belong to teams (there are no individual points): team totals,
-// round history, manual +/- points for a team, and a reset.
+// Scores are admin-only and come in two separate kinds:
+//   team points        team_scores only: round wins and the manual +/- below, plus the one point
+//                      Kahoot Sesh gives its winning team. A team total never adds up its members.
+//   individual points  scores only: Kahoot Sesh points, one list with every guest.
+// Also the round history and a reset.
 export default function AdminScores({ teamsState, players, notify }) {
   const { rounds, loaded } = useRounds()
+  const scoreRows = useScores()
   const [busy, setBusy] = useState(false)
 
   const teams = useMemo(() => teamsState?.teams || [], [teamsState])
   const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams])
   const playersById = useMemo(() => new Map(players.map((p) => [p.id, p])), [players])
+  const board = useMemo(() => rankScores(scoreRows, players), [scoreRows, players])
   const rankings = useMemo(() => {
     const sorted = [...teams].sort((a, b) => b.totalPoints - a.totalPoints || String(a.name).localeCompare(String(b.name)))
     let place = 0
@@ -30,7 +36,7 @@ export default function AdminScores({ teamsState, players, notify }) {
   }, [teams])
 
   async function handleReset() {
-    if (!window.confirm('Reset ALL scores? Every team goes back to 0 points and the quiz points are cleared. This cannot be undone.')) return
+    if (!window.confirm('Reset ALL scores? Every team goes back to 0 points and all quiz points are cleared. This cannot be undone.')) return
     setBusy(true)
     const res = await resetScores(supabase)
     setBusy(false)
@@ -51,9 +57,10 @@ export default function AdminScores({ teamsState, players, notify }) {
       {rankings.length > 0 && (
         <div className="host-card luxury-card">
           <div className="section-title-row">
-            <h2 className="dash-section-title">Team rankings</h2>
+            <h2 className="dash-section-title">Team points</h2>
             <span className="section-caption-tag">ADMIN ONLY</span>
           </div>
+          <p className="host-note">Game rounds plus the {QUIZ_TITLE} team point. Not the guests&apos; own points.</p>
           <ol className="team-rank-list">
             {rankings.map(({ team: t, place }) => (
               <li
@@ -74,6 +81,39 @@ export default function AdminScores({ teamsState, players, notify }) {
                 </span>
               </li>
             ))}
+          </ol>
+        </div>
+      )}
+
+      {/* Individual points: only Kahoot Sesh gives them, every guest is listed */}
+      {board.length > 0 && (
+        <div className="host-card luxury-card">
+          <div className="section-title-row">
+            <h2 className="dash-section-title">{QUIZ_TITLE} points</h2>
+            <span className="section-caption-tag">INDIVIDUAL</span>
+          </div>
+          <p className="host-note">Each guest&apos;s own points from {QUIZ_TITLE}. They do not count towards team points.</p>
+          <ol className="team-rank-list">
+            {board.map((s) => {
+              const team = teamById.get(s.player.team_id)
+              return (
+                <li
+                  key={s.player_id}
+                  className={`team-rank-row ${s.points > 0 && s.rank <= 3 ? `is-top is-p${s.rank}` : ''}`}
+                  style={{ '--team': team?.color || '#DDA83A' }}
+                >
+                  <span className="team-rank-place">{s.rank}</span>
+                  <span className="team-rank-text">
+                    <strong className="team-rank-name">{s.name}</strong>
+                    {team && <span className="team-rank-sub">{team.name}</span>}
+                  </span>
+                  <span className="team-rank-points">
+                    {s.points}
+                    <small>pts</small>
+                  </span>
+                </li>
+              )
+            })}
           </ol>
         </div>
       )}
@@ -101,7 +141,7 @@ export default function AdminScores({ teamsState, players, notify }) {
             const picked = (r.picked_player_ids || [])
               .map((id) => playersById.get(id))
               .filter(Boolean)
-              .map((p) => (penaltyOf(p) === 'vinegar' ? `${p.name} (vinegar)` : p.name))
+              .map((p) => p.name)
             return (
               <li key={r.id} className="admin-round">
                 <div className="admin-round-head">
@@ -119,6 +159,7 @@ export default function AdminScores({ teamsState, players, notify }) {
                       {r.pick_count > 0 && ` · ${r.pick_count} drawn`}
                     </p>
                     {picked.length > 0 && <p className="admin-round-picked">Drawn: {picked.join(', ')}</p>}
+                    {loser && picked.length === 0 && <p className="admin-round-picked">No drinkers on {loser.name}</p>}
                   </>
                 ) : (
                   <p className="admin-sub">In progress</p>

@@ -4,7 +4,7 @@ const VIEWS = [
   { id: 'auto', label: 'Auto', hint: 'Follows the game; shows the lobby when idle.' },
   { id: 'lobby', label: 'Lobby', hint: 'QR code, party code and tonight\'s games.' },
   { id: 'teams', label: 'Team standings', hint: 'Team points as big bars.' },
-  { id: 'quiz', label: 'Quiz leaderboard', hint: 'Individual quiz points.' },
+  { id: 'quiz', label: 'Kahoot Sesh points', hint: 'Every guest\'s own Kahoot Sesh points.' },
 ]
 
 // Controls for the big-screen display (open /?tv on the laptop that is plugged into the TV).

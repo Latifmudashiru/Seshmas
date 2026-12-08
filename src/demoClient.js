@@ -3,11 +3,10 @@
 // It also mimics the bits of Postgres the app relies on: unique constraints, not-null/check/FK
 // errors (with real SQLSTATE codes) and "on delete" cascades.
 import { uuid } from './uuid.js'
-import { KAHOOT_SEED_QUESTIONS, SEED_QUESTIONS } from './quizLogic.js'
+import { GENERAL_SEED_QUESTIONS, QUIZ_SET_KAHOOT, QUIZ_TITLE, SEED_QUESTIONS, sortQuestions } from './quizLogic.js'
 
 const PREFIX = 'seshmas_demo_'
 const PLAYER_KEY = 'seshmas_player_id'
-const KAHOOT_ADDED_KEY = 'seshmas_demo_kahoot_game_added' // old demo storage gets the Kahoot game once
 const TABLES = [
   'players',
   'scores',
@@ -29,25 +28,27 @@ const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz']
 // admin side can be tried offline. Real deployments set players.is_admin in the database instead.
 const DEMO_ADMIN_NAME = 'latif'
 
-// The games seeded on first load: the owner's list in running order (same as the schema's PART 13),
-// then the older games, switched off (active = false) but kept so history still points at them.
-const KAHOOT_GAME = { title: 'Kahoot', description: 'General knowledge — every player for themselves', kind: 'quiz', quiz_set: 'kahoot' }
+// The games seeded on first load: the owner's list in running order (same as the schema's PART 13).
+const QUIZ_GAME = { title: QUIZ_TITLE, description: 'Trivia on every phone: every player for themselves', kind: 'quiz', quiz_set: QUIZ_SET_KAHOOT }
+const OLD_QUIZ_TITLE = 'Kahoot' // the quiz game's name before it became Kahoot Sesh
 const SEED_GAMES = [
   { title: 'Head, Shoulders, Knees, Toes, Cup', description: 'Sing, touch, then grab the cup before anyone else.', kind: 'party' },
   { title: 'Beer Pong', description: 'Sink the ball in their cups before they sink yours.', kind: 'party' },
-  KAHOOT_GAME,
+  QUIZ_GAME,
   { title: 'Balloon Cup Blow-Off', description: 'Let the balloon fly and knock that cup off the table!', kind: 'party' },
   { title: 'Cup Tic-Tac-Toe', description: 'Three cups in a row wins. Outsmart the other team.', kind: 'party' },
   { title: 'Uno', description: 'Match the card, dodge the Draw 4 and shout UNO!', kind: 'party' },
   { title: "Don't Touch the Colour", description: "One colour is banned. Touch it and you're out.", kind: 'party' },
   { title: 'Musical Cups', description: 'Dance till the music stops, then grab a cup fast!', kind: 'party' },
 ]
-const RETIRED_GAMES = [
-  { title: 'Beer Pong & Cup Flip', description: 'Team duel at the table', kind: 'party' },
-  { title: 'The SeshMas Grand Finale', description: 'Double points, double forfeits', kind: 'party' },
-  { title: 'Blind Christmas Drink Tasting', description: 'Guess the Christmas mixes without looking', kind: 'party' },
-  { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz', quiz_set: 'sesh' },
-  { title: 'Dance-Off & Musical Chairs', description: 'Judged live by PGLA', kind: 'party' },
+// Games from earlier versions, removed by PART 13 (and by migrateGamesList here).
+const RETIRED_TITLES = [
+  'Beer Pong & Cup Flip',
+  'The SeshMas Grand Finale',
+  'Blind Christmas Drink Tasting',
+  'Blind Holiday Drink Tasting',
+  'Sesh Quiz',
+  'Dance-Off & Musical Chairs',
 ]
 
 const newGameState = (nowIso) => ({
@@ -163,41 +164,56 @@ function purgeLegacySeed() {
   )
 }
 
-// Old demo storage gets the owner's games list once, like PART 13 does for the database: the new
-// games are added, the list is put in order (Kahoot keeps its row and id) and the older games are
-// switched off but kept. It is skipped when the first new game already exists, so it never undoes
-// what an admin changed afterwards.
+// Old demo storage gets the owner's games list, like PART 13 does for the database: the old quiz
+// game 'Kahoot' is renamed 'Kahoot Sesh' (it keeps its row and id), the retired games (Sesh Quiz and
+// the other old ones) are deleted, and, only the first time (while the first new game is missing),
+// the new games are added and put in order. Later runs never undo what an admin changed.
 function migrateGamesList(now) {
   const games = load('games')
-  if (!Array.isArray(games) || games.some((g) => g.title === SEED_GAMES[0].title)) return
-  const out = games.map((g) => ({ ...g }))
+  if (!Array.isArray(games)) return
+  let out = games.map((g) => ({ ...g }))
   const byTitle = (t) => out.find((g) => g.title === t)
-  SEED_GAMES.forEach((g, i) => {
-    let row = byTitle(g.title)
-    if (!row) {
-      row = {
-        id: uuid(),
-        title: g.title,
-        description: g.description,
-        kind: g.kind,
-        quiz_set: g.quiz_set ?? null,
-        created_at: new Date(now + i).toISOString(),
+  let changed = false
+
+  const old = byTitle(OLD_QUIZ_TITLE)
+  if (old && !byTitle(QUIZ_GAME.title)) {
+    old.title = QUIZ_GAME.title
+    old.description = QUIZ_GAME.description
+    old.kind = 'quiz'
+    old.quiz_set = QUIZ_SET_KAHOOT
+    changed = true
+  }
+
+  if (!byTitle(SEED_GAMES[0].title)) {
+    SEED_GAMES.forEach((g, i) => {
+      let row = byTitle(g.title)
+      if (!row) {
+        row = {
+          id: uuid(),
+          title: g.title,
+          description: g.description,
+          kind: g.kind,
+          quiz_set: g.quiz_set ?? null,
+          created_at: new Date(now + i).toISOString(),
+        }
+        out.push(row)
       }
-      out.push(row)
-    }
-    row.position = i
-    row.active = true
-  })
-  const retired = [...RETIRED_GAMES.map((g) => g.title), 'Blind Holiday Drink Tasting']
-  retired.forEach((t) => {
-    const row = byTitle(t)
-    if (row) {
-      row.active = false
-      const at = RETIRED_GAMES.findIndex((g) => g.title === t)
-      row.position = 100 + (at < 0 ? 2 : at)
-    }
-  })
-  save('games', out)
+      row.position = i
+      row.active = true
+    })
+    changed = true
+  }
+
+  const gone = new Set(out.filter((g) => RETIRED_TITLES.includes(g.title)).map((g) => g.id))
+  if (gone.size) {
+    out = out.filter((g) => !gone.has(g.id))
+    // what "on delete set null" does in Postgres
+    save('game_rounds', (load('game_rounds') || []).map((r) => (gone.has(r.game_id) ? { ...r, game_id: null } : r)))
+    save('game_state', (load('game_state') || []).map((r) => (gone.has(r.game_id) ? { ...r, game_id: null } : r)))
+    changed = true
+  }
+
+  if (changed) save('games', out)
 }
 
 // Runs on every load: makes sure tables added in later versions exist (old demo storage keeps
@@ -225,10 +241,10 @@ function ensureTables() {
   }
 
   // Only seed when the table has never existed: an emptied [] stays empty.
-  const seedRows = (list, quizSet, offset) =>
+  const seedRows = (list, offset) =>
     list.map((q, i) => ({
       id: uuid(),
-      quiz_set: quizSet,
+      quiz_set: QUIZ_SET_KAHOOT,
       position: i,
       prompt: q.prompt,
       options: [...q.options],
@@ -236,13 +252,18 @@ function ensureTables() {
       time_limit_s: q.time_limit_s,
       created_at: new Date(now + offset + i).toISOString(),
     }))
+  // One set: the 20 general-knowledge questions (positions 0-19), then the 15 Christmas ones (20-34).
   const existingQuestions = load('quiz_questions')
   if (existingQuestions === null) {
-    save('quiz_questions', [...seedRows(SEED_QUESTIONS, 'sesh', 0), ...seedRows(KAHOOT_SEED_QUESTIONS, 'kahoot', 1000)])
-  } else if (existingQuestions.some((q) => q.quiz_set === undefined)) {
-    // quiz_set (new column): older questions are Sesh Quiz; the Kahoot starters are added once
-    const fixed = existingQuestions.map((q) => (q.quiz_set === undefined ? { ...q, quiz_set: 'sesh' } : q))
-    save('quiz_questions', [...fixed, ...seedRows(KAHOOT_SEED_QUESTIONS, 'kahoot', 1000)])
+    save('quiz_questions', seedRows(SEED_QUESTIONS, 0))
+  } else if (existingQuestions.some((q) => q.quiz_set !== QUIZ_SET_KAHOOT)) {
+    // old storage (no quiz_set, or the 'sesh' set): those questions move into the one set, after the
+    // general-knowledge ones (which are added if this storage never had them), like PART 13 does
+    const own = existingQuestions.filter((q) => q.quiz_set === QUIZ_SET_KAHOOT)
+    const moving = sortQuestions(existingQuestions.filter((q) => q.quiz_set !== QUIZ_SET_KAHOOT))
+    const base = own.length ? own : seedRows(GENERAL_SEED_QUESTIONS, 1000)
+    const start = base.reduce((m, q) => Math.max(m, q.position ?? 0), -1) + 1
+    save('quiz_questions', [...base, ...moving.map((q, i) => ({ ...q, quiz_set: QUIZ_SET_KAHOOT, position: start + i }))])
   }
 
   const qs = load('quiz_state')
@@ -256,18 +277,15 @@ function ensureTables() {
         question_number: 0,
         current_question_id: null,
         started_at: null,
-        quiz_set: 'sesh',
+        quiz_set: QUIZ_SET_KAHOOT,
         auto_advance: true,
         version: 0,
         updated_at: new Date(now).toISOString(),
       },
     ])
-  } else if (qs.some((r) => r.quiz_set === undefined || r.auto_advance === undefined)) {
-    // quiz_set and auto_advance (new columns): backfill
-    save(
-      'quiz_state',
-      qs.map((r) => ({ ...r, quiz_set: r.quiz_set === undefined ? 'sesh' : r.quiz_set, auto_advance: r.auto_advance === undefined ? true : r.auto_advance })),
-    )
+  } else if (qs.some((r) => r.quiz_set !== QUIZ_SET_KAHOOT || r.auto_advance === undefined)) {
+    // quiz_set (everything is the one set) and auto_advance (new columns): backfill
+    save('quiz_state', qs.map((r) => ({ ...r, quiz_set: QUIZ_SET_KAHOOT, auto_advance: r.auto_advance === undefined ? true : r.auto_advance })))
   }
 
   if (load('quiz_answers') === null) save('quiz_answers', [])
@@ -282,45 +300,24 @@ function ensureTables() {
   }
 
   if (load('games') === null) {
-    const row = (g, i, active, position) => ({
-      id: uuid(),
-      position,
-      title: g.title,
-      description: g.description,
-      kind: g.kind,
-      quiz_set: g.quiz_set ?? null,
-      active,
-      created_at: new Date(now + i).toISOString(),
-    })
-    save('games', [
-      ...SEED_GAMES.map((g, i) => row(g, i, true, i)),
-      ...RETIRED_GAMES.map((g, i) => row(g, SEED_GAMES.length + i, false, 100 + i)),
-    ])
+    save(
+      'games',
+      SEED_GAMES.map((g, i) => ({
+        id: uuid(),
+        position: i,
+        title: g.title,
+        description: g.description,
+        kind: g.kind,
+        quiz_set: g.quiz_set ?? null,
+        active: true,
+        created_at: new Date(now + i).toISOString(),
+      })),
+    )
   } else {
-    // games.quiz_set (new column): backfill, and add the Kahoot game right after Sesh Quiz (once)
-    let games = load('games')
+    // games.quiz_set (new column): backfill, then the games list of PART 13
+    const games = load('games')
     if (games.some((g) => g.quiz_set === undefined)) {
-      games = games.map((g) => (g.quiz_set !== undefined ? g : { ...g, quiz_set: g.title === 'Sesh Quiz' ? 'sesh' : null }))
-      save('games', games)
-    }
-    let added = false
-    try {
-      added = localStorage.getItem(KAHOOT_ADDED_KEY) === '1'
-    } catch {
-      added = true
-    }
-    if (!added && !games.some((g) => g.title === KAHOOT_GAME.title)) {
-      const sesh = games.find((g) => g.title === 'Sesh Quiz')
-      const at = sesh ? (sesh.position ?? 0) + 1 : games.reduce((m, g) => Math.max(m, g.position ?? 0), -1) + 1
-      save('games', [
-        ...games.map((g) => (sesh && (g.position ?? 0) >= at ? { ...g, position: (g.position ?? 0) + 1 } : g)),
-        { id: uuid(), position: at, ...KAHOOT_GAME, active: true, created_at: new Date(now).toISOString() },
-      ])
-    }
-    try {
-      localStorage.setItem(KAHOOT_ADDED_KEY, '1')
-    } catch {
-      // ignore
+      save('games', games.map((g) => (g.quiz_set !== undefined ? g : { ...g, quiz_set: g.kind === 'quiz' ? QUIZ_SET_KAHOOT : null })))
     }
     migrateGamesList(now)
   }
@@ -382,7 +379,7 @@ function rowDefaults(table) {
     case 'scores':
       return { id: uuid(), created_at: now, note: null, award_key: null }
     case 'quiz_questions':
-      return { id: uuid(), created_at: now, position: 0, time_limit_s: 20, quiz_set: 'sesh' }
+      return { id: uuid(), created_at: now, position: 0, time_limit_s: 20, quiz_set: QUIZ_SET_KAHOOT }
     case 'quiz_state':
       return {
         id: 1,
@@ -392,7 +389,7 @@ function rowDefaults(table) {
         question_number: 0,
         current_question_id: null,
         started_at: null,
-        quiz_set: 'sesh',
+        quiz_set: QUIZ_SET_KAHOOT,
         auto_advance: true,
         version: 0,
         updated_at: now,

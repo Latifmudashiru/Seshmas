@@ -173,8 +173,6 @@ export function useGame({ isAdmin, autoRun = false }) {
   const game = useMemo(() => (state?.game_id ? games.find((g) => g.id === state.game_id) || null : null), [games, state])
   const title = game?.title || round?.game_title || null
   const kind = game?.kind || null
-  // which quiz set a quiz game plays ('sesh' for older rows without one); null for party games
-  const quizSet = kind === 'quiz' ? game?.quiz_set || 'sesh' : null
   const countdownS = Number(state?.countdown_s) || COUNTDOWN_DEFAULT_S
   const remainingMs = status === 'countdown' ? countdownRemainingMs(state, now + offsetMs) : 0
   const secondsLeft = Math.ceil(remainingMs / 1000)
@@ -295,7 +293,6 @@ export function useGame({ isAdmin, autoRun = false }) {
     playedIds,
     game,
     kind,
-    quizSet,
     title,
     round,
     countdownS,

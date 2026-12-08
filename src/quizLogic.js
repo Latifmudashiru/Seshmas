@@ -1,4 +1,4 @@
-// Pure helpers for the Sesh Quiz (no imports, safe to run in plain Node).
+// Pure helpers for Kahoot Sesh, the one quiz game (no imports, safe to run in plain Node).
 
 export const QUIZ_STATUSES = ['idle', 'question', 'reveal', 'finished']
 export const CORRECT_POINTS = 5
@@ -10,8 +10,9 @@ export const PROMPT_MAX = 200
 export const OPTION_MAX = 80
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D']
 
-// Starter questions. supabase/schema.sql (PART 4) seeds the exact same list: keep them in sync.
-export const SEED_QUESTIONS = [
+// The Christmas starter questions. supabase/schema.sql (PART 4) seeds the exact same list: keep them in
+// sync. In the database they sit after the general-knowledge questions (positions 20-34, PART 13).
+export const CHRISTMAS_SEED_QUESTIONS = [
   {
     prompt: "In Charles Dickens's 'A Christmas Carol', what is the first name of Scrooge's late business partner, Marley?",
     options: ['Jacob', 'Bob', 'Edmund', 'Samuel'],
@@ -104,10 +105,10 @@ export const SEED_QUESTIONS = [
   },
 ]
 
-// Kahoot starter questions (general knowledge). supabase/schema.sql PART 12 (and
+// General-knowledge starter questions, easy to hard. supabase/schema.sql PART 12 (and
 // supabase/part12_kahoot.sql) seed the exact same list into the 'kahoot' set: keep them in sync.
-// Same shape as SEED_QUESTIONS. Used by the offline demo and the editor's "Load sample questions".
-export const KAHOOT_SEED_QUESTIONS = [
+// Same shape as CHRISTMAS_SEED_QUESTIONS.
+export const GENERAL_SEED_QUESTIONS = [
   { prompt: "What is the capital city of Australia?", options: ["Sydney","Melbourne","Canberra","Perth"], correct_index: 2, time_limit_s: 15 },
   { prompt: "Which planet is known as the Red Planet?", options: ["Mars","Venus","Jupiter","Saturn"], correct_index: 0, time_limit_s: 15 },
   { prompt: "What is the official language of Brazil?", options: ["Spanish","French","Italian","Portuguese"], correct_index: 3, time_limit_s: 15 },
@@ -130,19 +131,21 @@ export const KAHOOT_SEED_QUESTIONS = [
   { prompt: "Which country hosted and won the first FIFA World Cup, in 1930?", options: ["Brazil","Italy","Argentina","Uruguay"], correct_index: 3, time_limit_s: 25 },
 ]
 
-// The two question sets. 'sesh' is the Christmas Sesh Quiz, 'kahoot' is every player for themselves.
-export const QUIZ_SET_SESH = 'sesh'
+// Every starter question as ONE set: the general-knowledge ones first (positions 0-19), then the
+// Christmas ones (20-34). Used by the offline demo and the editor's "Load sample questions".
+export const SEED_QUESTIONS = [...GENERAL_SEED_QUESTIONS, ...CHRISTMAS_SEED_QUESTIONS]
+
+// There is ONE quiz game: Kahoot Sesh. Every player for themselves, individual points per answer.
+// The quiz_set columns stay in the database, but every row is in the 'kahoot' set.
+export const QUIZ_TITLE = 'Kahoot Sesh'
 export const QUIZ_SET_KAHOOT = 'kahoot'
-export const QUIZ_SETS = [QUIZ_SET_SESH, QUIZ_SET_KAHOOT]
-export const QUIZ_SET_TITLES = { sesh: 'Sesh Quiz', kahoot: 'Kahoot' }
 
-// Rows from before PART 12 have no quiz_set: they are Sesh Quiz.
-export const setOf = (row) => (row && row.quiz_set) || QUIZ_SET_SESH
-export const quizSetTitle = (set) => QUIZ_SET_TITLES[set] || QUIZ_SET_TITLES.sesh
-export const inQuizSet = (list, set) => (list || []).filter((q) => setOf(q) === (set || QUIZ_SET_SESH))
+// Rows without a quiz_set (or with the old 'sesh' one) are read as the one set.
+export const setOf = (row) => (row && row.quiz_set && row.quiz_set !== 'sesh' ? row.quiz_set : QUIZ_SET_KAHOOT)
+export const inQuizSet = (list, set = QUIZ_SET_KAHOOT) => (list || []).filter((q) => setOf(q) === set)
 
-// ---- Kahoot auto-advance ----
-// A Kahoot run drives itself: when a question's time is up (or everybody has answered) it reveals,
+// ---- Auto-advance ----
+// A Kahoot Sesh run drives itself: when a question's time is up (or everybody has answered) it reveals,
 // and KAHOOT_REVEAL_MS after the reveal it moves on to the next question (or finishes after the last
 // one). Every time here is SERVER time: quiz_state.started_at is the moment the question opened, then
 // the moment the reveal happened, both written with the server clock (see serverNowIso in quizActions).
@@ -153,11 +156,14 @@ export const KAHOOT_ALL_ANSWERED_DELAY_MS = 700 // beat after the last answer so
 // Auto-advance is on unless an admin paused it (rows from before PART 13 have no column: on).
 export const autoAdvanceOn = (state) => !state || state.auto_advance !== false
 
-// What a driver (an admin phone or the TV) should do next in a Kahoot run, and in how many ms:
-// { step: 'reveal' | 'next', inMs } or null (nothing to do: not Kahoot, paused, idle, or finished).
+// Pausing needs the quiz_state.auto_advance column (PART 13). Without it the switch is not offered.
+export const canPauseAutoAdvance = (state) => !!state && state.auto_advance !== undefined
+
+// What a driver (an admin phone or the TV) should do next in a run, and in how many ms:
+// { step: 'reveal' | 'next', inMs } or null (nothing to do: paused, idle, or finished).
 // `serverNowMs` is the server-corrected clock. A missing started_at falls back to `fallbackStartMs`.
 export function kahootAutoPlan({ state, question, answered, total, serverNowMs, fallbackStartMs = null }) {
-  if (!state || setOf(state) !== QUIZ_SET_KAHOOT || !autoAdvanceOn(state)) return null
+  if (!state || !autoAdvanceOn(state)) return null
   const parsed = state.started_at ? Date.parse(state.started_at) : NaN
   const start = Number.isFinite(parsed) ? parsed : fallbackStartMs
   if (start == null) return null
@@ -169,16 +175,15 @@ export function kahootAutoPlan({ state, question, answered, total, serverNowMs, 
   return { step: 'reveal', inMs: everyone ? Math.min(byTimer, KAHOOT_ALL_ANSWERED_DELAY_MS) : byTimer }
 }
 
-// Whole seconds until a Kahoot run moves on from the reveal, or null when it will not (not Kahoot,
-// not a reveal, or paused).
+// Whole seconds until a run moves on from the reveal, or null when it will not (not a reveal, or paused).
 export function kahootNextInSeconds(state, serverNowMs) {
-  if (!state || state.status !== 'reveal' || setOf(state) !== QUIZ_SET_KAHOOT || !autoAdvanceOn(state)) return null
+  if (!state || state.status !== 'reveal' || !autoAdvanceOn(state)) return null
   const start = state.started_at ? Date.parse(state.started_at) : NaN
   if (!Number.isFinite(start)) return null
   return Math.max(0, Math.ceil((start + KAHOOT_REVEAL_MS - serverNowMs) / 1000))
 }
 
-// What the winning team of a Kahoot run gets: the same as a normal party round win. Round wins
+// What the winning team of a run gets: the same as a normal party round win. Round wins
 // carry no fixed amount (the admin types it in per game), so this is the smallest point there is.
 export const KAHOOT_TEAM_POINTS = 1
 
@@ -205,28 +210,6 @@ export function countedQuestionIds(state) {
 }
 
 const lookup = (byId, id) => (byId instanceof Map ? byId.get(id) : byId ? byId[id] : undefined)
-
-// Admin view of one quiz run per TEAM: points are what the team's players scored (only players
-// on a team count, matching what gets awarded to team_scores). Highest first, ranks as 1, 1, 3.
-export function quizTeamStandings(answers, questionsById, countedIds, players = [], teams = []) {
-  const counted = new Set(countedIds || [])
-  const teamOfPlayer = new Map((players || []).map((p) => [p.id, p.team_id || null]))
-  const byTeam = new Map((teams || []).map((t) => [t.id, { team_id: t.id, name: t.name, color: t.color, symbol: t.symbol, points: 0, correct: 0, answered: 0, rank: 0 }]))
-  for (const a of answers || []) {
-    if (!counted.has(a.question_id)) continue
-    const q = lookup(questionsById, a.question_id)
-    const entry = byTeam.get(teamOfPlayer.get(a.player_id))
-    if (!q || !entry) continue
-    entry.answered += 1
-    if (a.choice === q.correct_index) entry.correct += 1
-    entry.points += quizPoints(a, q)
-  }
-  const list = [...byTeam.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
-  list.forEach((e, i) => {
-    e.rank = i > 0 && list[i - 1].points === e.points ? list[i - 1].rank : i + 1
-  })
-  return list
-}
 
 // Individual leaderboard for ONE quiz run: one entry per player with at least one answer on a
 // counted question. Points use quizPoints (the same numbers the quiz awards to scores).
@@ -368,14 +351,17 @@ export function quizInsights(answers, questionsById, state, players = []) {
   }
 }
 
-// Players ranked by the total of their `scores` rows (the quiz is the only thing that writes
-// them). Standard competition ranking; players with 0 points are left out.
+// The individual leaderboard: players ranked by the total of their `scores` rows. Only Kahoot Sesh
+// writes those rows, so these are Kahoot Sesh points and nothing else (team points are separate and
+// live in team_scores). Every guest is listed, with 0 if they have not scored; admins run the quiz
+// instead of playing, so they only appear when they somehow have points. Standard competition
+// ranking (1, 1, 3), ties by name.
 export function rankScores(scoreRows, players = []) {
   const totals = new Map()
   for (const r of scoreRows || []) totals.set(r.player_id, (totals.get(r.player_id) || 0) + (Number(r.points) || 0))
   const list = (players || [])
     .map((p) => ({ player_id: p.id, player: p, name: p.name, points: totals.get(p.id) || 0, rank: 0 }))
-    .filter((e) => e.points > 0)
+    .filter((e) => e.points > 0 || !e.player.is_admin)
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
   list.forEach((e, i) => {
     e.rank = i > 0 && list[i - 1].points === e.points ? list[i - 1].rank : i + 1
@@ -392,14 +378,14 @@ export function optionCounts(answers, questionId) {
   return counts
 }
 
-// Unique per (run, question, player): scores and team_scores both have a unique index on award_key, so
-// awarding the same answer twice is silently skipped.
+// Unique per (run, question, player): scores has a unique index on award_key, so awarding the same
+// answer twice is silently skipped. (team_scores has one too, used by the team point below.)
 export const awardKey = (runId, questionId, playerId) => `quiz:${runId}:${questionId}:${playerId}`
-export const awardNote = (n) => `Sesh Quiz · Q${n}`
+export const awardNote = (n) => `${QUIZ_TITLE} · Q${n}`
 
-// Kahoot: ONE team point per run, written to team_scores when the run finishes.
+// ONE team point per run, written to team_scores when the run finishes.
 export const kahootAwardKey = (runId, teamId) => `kahoot:${runId}:team:${teamId}`
-export const KAHOOT_AWARD_NOTE = 'Kahoot — most high scorers'
+export const KAHOOT_AWARD_NOTE = `${QUIZ_TITLE}: most high scorers`
 
 // How many players count as "high scorers" out of `answered` players: the top third, rounded up,
 // at least 3, never more than the number of players.
@@ -408,7 +394,7 @@ export function kahootHighScorerCount(answered) {
   return n === 0 ? 0 : Math.min(n, Math.max(3, Math.ceil(n / 3)))
 }
 
-// Who wins the Kahoot team point.
+// Who wins the team point.
 //   players    [{ id, name?, team_id? }] (anyone missing from here counts as having no team)
 //   runTotals  every player who answered at least one question this run, with their run points:
 //              a Map(player_id -> points), a plain { player_id: points } object, or [{ player_id, points }]

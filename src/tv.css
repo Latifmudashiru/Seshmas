@@ -190,7 +190,7 @@
   overflow-wrap: anywhere;
 }
 
-/* what a drawn guest takes: a drink, or a vinegar shot for someone who doesn't drink */
+/* tag next to a drawn guest */
 .tv-picked-tag {
   display: inline-flex;
   align-items: center;
@@ -206,11 +206,6 @@
 .tv-picked-tag.is-drink {
   color: #2a1404;
   background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
-}
-.tv-picked-tag.is-vinegar {
-  color: #d9ff9e;
-  background: rgba(140, 200, 60, 0.18);
-  border: 2px solid rgba(170, 225, 90, 0.75);
 }
 
 /* ---------- quiz ---------- */
@@ -425,6 +420,15 @@
 
 .tv-rank-list-sm li {
   font-size: calc(var(--u) * 2.4);
+}
+
+/* many guests: two columns, filled column by column so the order reads top to bottom */
+.tv-rank-cols {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(12, auto);
+  column-gap: calc(var(--u) * 5);
+  row-gap: calc(var(--u) * 0.8);
 }
 
 .tv-rank-list-lg {

@@ -5,7 +5,6 @@ import { useNextQuestionCountdown } from '../useQuiz'
 import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
 import Podium from './Podium'
-import QuizSetToggle from './QuizSetToggle'
 import { playerPodiumEntries } from '../podiumData'
 import { IconBack, IconCheck, IconFlame } from './Icons'
 
@@ -51,7 +50,7 @@ function QuestionHead({ quiz, clock, showTimer }) {
   )
 }
 
-// "Next question in N..." line for a Kahoot reveal (null when the run does not advance by itself).
+// "Next question in N..." line for a reveal (null when the run does not advance by itself).
 function NextInLine({ quiz, className = 'quiz-status' }) {
   const left = useNextQuestionCountdown(quiz)
   if (left == null) return null
@@ -82,13 +81,13 @@ function HostControls({ quiz, mode, notify }) {
 
   async function toggleAuto() {
     const res = await actions.setAutoAdvance(!quiz.autoAdvance)
-    if (res?.error) notify(`Couldn't change auto-advance: ${res.error}. Run PART 13 of supabase/schema.sql.`)
+    if (res?.error) notify(`Couldn't change auto-advance: ${res.error}`)
   }
 
   return (
     <div className="quiz-host-controls">
-      {quiz.isKahoot && mode === 'reveal' && <NextInLine quiz={quiz} />}
-      {quiz.isKahoot && !quiz.autoAdvance && (
+      {mode === 'reveal' && <NextInLine quiz={quiz} />}
+      {!quiz.autoAdvance && (
         <p className="quiz-status is-locked">Auto-advance is paused. Use the buttons to move on.</p>
       )}
       {mode === 'question' ? (
@@ -100,7 +99,7 @@ function HostControls({ quiz, mode, notify }) {
           {isLast ? 'Show final results' : 'Next question'}
         </button>
       )}
-      {quiz.isKahoot && (
+      {quiz.canPause && (
         <button type="button" className="btn-luxury-outline quiz-btn-block" onClick={toggleAuto} aria-pressed={!quiz.autoAdvance}>
           {quiz.autoAdvance ? 'Pause auto-advance' : 'Resume auto-advance'}
         </button>
@@ -110,20 +109,6 @@ function HostControls({ quiz, mode, notify }) {
       </button>
     </div>
   )
-}
-
-// Admin only. Points belong to teams, so the standings are per team.
-function TeamRows({ rows }) {
-  return rows.map((t) => (
-    <div className="rank-row" key={t.team_id}>
-      <span className="rank-num">{t.rank}</span>
-      <span className="rank-who">
-        <span className="team-color-dot" style={{ backgroundColor: t.color }} />
-        <strong style={{ color: t.color }}><TeamSymbol team={t} />{t.name}</strong>
-      </span>
-      <span className="score">{t.points}</span>
-    </div>
-  ))
 }
 
 // Admin only. This quiz's individual points (guests only ever see their own, see OwnResult).
@@ -140,11 +125,11 @@ function PlayerRows({ rows, onOpenProfile }) {
   ))
 }
 
-// Kahoot finale: which team wins the team point. Admins also see the high scorers with their points.
+// Finale: which team wins the team point. Admins also see the high scorers with their points.
 function KahootFinale({ quiz, isAdmin, onOpenProfile }) {
-  const { kahootResult: r, teamStandings, myStanding } = quiz
+  const { kahootResult: r, teams, myStanding } = quiz
   if (!r) return null
-  const teamOf = new Map(teamStandings.map((t) => [t.team_id, t]))
+  const teamOf = new Map(teams.map((t) => [t.id, t]))
   const winners = r.winners.map((w) => ({ ...w, team: teamOf.get(w.team_id) })).filter((w) => w.team)
   const count = winners[0]?.count || 0
   const names = winners.map((w, i) => (
@@ -217,17 +202,12 @@ function IdleView({ quiz, isAdmin, onOpenEditor, notify }) {
       <span className="brand-presents-text">PGLA PRESENTS</span>
       <h1 className="quiz-hero-title">{quiz.quizTitle}</h1>
       <p className="quiz-hero-text">
-        {quiz.isKahoot
-          ? isAdmin
-            ? 'General knowledge, every player for themselves. Correct answers score 5 points plus up to 5 for speed. When it ends, the team with the most high scorers wins a team point.'
-            : 'General knowledge, every player for themselves. Answer right and answer fast.'
-          : isAdmin
-            ? 'Live trivia on your phone. Correct answers score 5 points plus up to 5 for speed, added to the player and to their team.'
-            : 'Live trivia on your phone. Answer right and answer fast.'}
+        {isAdmin
+          ? 'Trivia on every phone, every player for themselves. Correct answers score 5 points plus up to 5 for speed. When it ends, the team with the most high scorers wins a team point.'
+          : 'Trivia on your phone, every player for themselves. Answer right and answer fast.'}
       </p>
       {isAdmin ? (
         <div className="quiz-hero-actions">
-          <QuizSetToggle value={quiz.selectedSet} onChange={quiz.setSelectedSet} disabled={busy} />
           <p className="quiz-count">{plural(n, 'question', 'questions')} ready</p>
           <button type="button" className="btn-luxury-gold" onClick={handleStart} disabled={busy || n === 0}>
             Start {quiz.quizTitle}
@@ -344,9 +324,9 @@ function HostQuestion({ quiz, clock }) {
           <span style={{ width: `${pct}%` }} />
         </div>
         <p className="quiz-note">
-          {quiz.isKahoot && !quiz.autoAdvance
-            ? 'Auto-advance is paused: reveal with the button.'
-            : 'Auto-reveals when time runs out or everyone has answered.'}
+          {quiz.autoAdvance
+            ? 'Auto-reveals when time runs out or everyone has answered.'
+            : 'Auto-advance is paused: reveal with the button.'}
         </p>
       </div>
     </>
@@ -377,7 +357,7 @@ function QuestionPhase({ quiz, isAdmin, clock, notify }) {
 
 function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
   // standings are for admins only: a guest sees whether they were right and their OWN points and rank
-  const { currentQuestion: q, myAnswer, currentOptionCounts, teamStandings, standings, myStanding } = quiz
+  const { currentQuestion: q, myAnswer, currentOptionCounts, standings, myStanding } = quiz
 
   let result = null
   if (!isAdmin && q) {
@@ -449,19 +429,6 @@ function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
 
       {isAdmin && (
         <>
-          {!quiz.isKahoot && (
-            <div className="quiz-standings luxury-card">
-              <div className="section-title-row">
-                <h2 className="dash-section-title">Team standings</h2>
-                <span className="section-caption-tag">SO FAR</span>
-              </div>
-              {teamStandings.length === 0 || teamStandings.every((t) => t.points === 0) ? (
-                <p className="quiz-muted">No points yet.</p>
-              ) : (
-                <TeamRows rows={teamStandings} />
-              )}
-            </div>
-          )}
           <div className="quiz-standings luxury-card">
             <div className="section-title-row">
               <h2 className="dash-section-title">Top players</h2>
@@ -481,7 +448,7 @@ function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
       ) : (
         <>
           <NextInLine quiz={quiz} />
-          {(!quiz.isKahoot || !quiz.autoAdvance) && (
+          {!quiz.autoAdvance && (
             <p className="quiz-status" aria-live="polite">
               Waiting for the next question...
             </p>
@@ -493,7 +460,7 @@ function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
 }
 
 function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
-  const { teamStandings, standings, myStanding, actions, busy, questionNumber, runQuestionCount } = quiz
+  const { standings, myStanding, actions, busy, questionNumber, runQuestionCount } = quiz
 
   async function backToLobby() {
     const res = await actions.reset()
@@ -525,28 +492,18 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
       {!isAdmin ? (
         <>
           <OwnResult standing={myStanding} insight={quiz.myInsight} label="Your result" />
-          {quiz.isKahoot && <KahootFinale quiz={quiz} isAdmin={false} />}
+          <KahootFinale quiz={quiz} isAdmin={false} />
           <div className="quiz-card luxury-card">
             <p className="quiz-muted">Thanks for playing! The admins will take it from here.</p>
           </div>
         </>
-      ) : teamStandings.length === 0 && standings.length === 0 ? (
+      ) : standings.length === 0 ? (
         <div className="quiz-card luxury-card">
           <p className="quiz-muted">Nobody answered, so no points were scored.</p>
         </div>
       ) : (
         <>
-          {quiz.isKahoot ? (
-            <KahootFinale quiz={quiz} isAdmin onOpenProfile={onOpenProfile} />
-          ) : (
-            <div className="quiz-standings luxury-card">
-              <div className="section-title-row">
-                <h2 className="dash-section-title">Team standings</h2>
-                <span className="section-caption-tag">THIS QUIZ</span>
-              </div>
-              <TeamRows rows={teamStandings} />
-            </div>
-          )}
+          <KahootFinale quiz={quiz} isAdmin onOpenProfile={onOpenProfile} />
 
           {standings.length > 3 && (
             <div className="quiz-standings luxury-card">
@@ -562,9 +519,7 @@ function FinishedPhase({ quiz, isAdmin, onOpenProfile, onOpenEditor, notify }) {
 
       {isAdmin && (
         <p className="quiz-note quiz-center">
-          {quiz.isKahoot
-            ? 'Points were added to each player. The winning team got the team point.'
-            : 'Quiz points were added to each player and their team.'}
+          Points were added to each player. The winning team got the team point.
         </p>
       )}
 
@@ -590,7 +545,7 @@ export default function Quiz({ quiz, isAdmin, onBack, onOpenEditor, onOpenProfil
   const scrollRef = useRef(null)
   const { loaded, available, status, state, currentQuestion, questionNumber } = quiz
 
-  // One clock for the on-screen question (same sessionStorage key as the host auto-reveal clock).
+  // One clock for the on-screen question.
   const clock = useQuestionClock(
     quiz.runId,
     state?.current_question_id || null,

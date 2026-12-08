@@ -5,18 +5,17 @@ import {
   COUNTDOWN_MAX_S,
   COUNTDOWN_MIN_S,
   DEFAULT_DRAW,
-  PENALTY_LABEL,
   clampCountdown,
+  clampDrawCount,
   defaultDrawCount,
-  penaltyOf,
+  eligibleDrinkers,
 } from '../../gameLogic'
 import Avatar from '../Avatar'
-import { IconVinegar } from '../Icons'
 import { preGamePhase, useNextGameClock } from '../../useNextGameClock'
-import { QUIZ_SETS, quizSetTitle, quizStatusLine } from '../../quizLogic'
+import { QUIZ_TITLE, quizStatusLine } from '../../quizLogic'
 
-const KIND_LABEL = { party: 'Party game', quiz: 'Quiz game' }
-const kindLabel = (g) => (g.kind === 'quiz' ? quizSetTitle(g.quiz_set || 'sesh') : KIND_LABEL[g.kind] || g.kind)
+const KIND_LABEL = { party: 'Party game', quiz: QUIZ_TITLE }
+const kindLabel = (g) => KIND_LABEL[g.kind] || g.kind
 
 // ---------- small form for adding / editing a game ----------
 
@@ -65,25 +64,9 @@ function GameForm({ initial, onSave, onCancel, submitLabel }) {
           onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
         >
           <option value="party">Party game (played in the room)</option>
-          <option value="quiz">Quiz (on every phone)</option>
+          <option value="quiz">Quiz (Kahoot Sesh, on every phone)</option>
         </select>
       </label>
-      {draft.kind === 'quiz' && (
-        <label className="admin-field">
-          <span>Questions</span>
-          <select
-            className="admin-select"
-            value={draft.quiz_set || 'sesh'}
-            onChange={(e) => setDraft({ ...draft, quiz_set: e.target.value })}
-          >
-            {QUIZ_SETS.map((set) => (
-              <option key={set} value={set}>
-                {quizSetTitle(set)} questions
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <label className="admin-check">
         <input
           type="checkbox"
@@ -265,7 +248,7 @@ function GamesEditor({ game, notify }) {
             onDragEnd={saveOrder}
           >
             <GameForm
-              initial={{ title: g.title, description: g.description || '', kind: g.kind, quiz_set: g.quiz_set || 'sesh', active: g.active !== false }}
+              initial={{ title: g.title, description: g.description || '', kind: g.kind, active: g.active !== false }}
               onSave={(draft) => save(g.id, draft)}
               onCancel={() => setEditingId(null)}
               submitLabel="Save game"
@@ -449,7 +432,8 @@ function NextTime({ game, notify }) {
 
 // ---------- live: end the round and draw ----------
 
-// Stepper for how many of the losing team get drawn. `value` is clamped to 1..max by the caller.
+// Stepper for how many of the losing team get drawn. `value` is clamped to 1..max by the caller
+// (only guests who drink count towards max).
 function DrawCount({ value, max, onChange }) {
   return (
     <div className="er-stepper" role="group" aria-label="Players to draw">
@@ -464,14 +448,18 @@ function DrawCount({ value, max, onChange }) {
   )
 }
 
-// Guests on this team who ticked "I don't drink": if drawn they take a vinegar shot instead.
-function VinegarNote({ team }) {
-  const sober = (team?.members || []).filter((m) => m.no_drink)
-  if (!sober.length) return null
+// Guests on this team who ticked "I don't drink" are never drawn. Says so, and says when that
+// leaves nobody to draw.
+function DrinkerNote({ team }) {
+  const members = team?.members || []
+  const sober = members.filter((m) => m.no_drink)
+  const drinkers = members.length - sober.length
+  if (!team || (!sober.length && drinkers > 0)) return null
   return (
     <p className="host-note">
-      {sober.map((m) => m.name).join(', ')} {sober.length === 1 ? 'does not drink' : 'do not drink'}: if drawn, they take a shot of
-      vinegar instead.
+      {drinkers === 0 && <strong>No drinkers on {team.name}: nobody will be drawn. </strong>}
+      {sober.length > 0 &&
+        `${sober.map((m) => m.name).join(', ')} ${sober.length === 1 ? 'does not drink' : 'do not drink'} and can't be drawn.`}
     </p>
   )
 }
@@ -482,12 +470,12 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
   const [loserId, setLoserId] = useState(null)
   const [winnerId, setWinnerId] = useState('') // '' = no winner
   const [points, setPoints] = useState('')
-  const [count, setCount] = useState(null) // null = the default (2, or everyone on a smaller team)
+  const [count, setCount] = useState(null) // null = the default (2, or every drinker on a smaller team)
 
   const loser = teams.find((t) => t.id === loserId) || null
   const winner = teams.find((t) => t.id === winnerId) || null
-  const maxN = loser?.memberCount || 0
-  const n = Math.min(Math.max(1, count ?? defaultDrawCount(maxN)), Math.max(1, maxN))
+  const maxN = eligibleDrinkers(loser?.members).length // only guests who drink can be drawn
+  const n = clampDrawCount(count ?? defaultDrawCount(maxN), maxN)
 
   function pickLoser(id) {
     setLoserId(id)
@@ -512,7 +500,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
       {kind === 'quiz' && (
         <div className="host-card luxury-card">
           <div className="section-title-row">
-            <h2 className="dash-section-title">{quiz?.quizTitle || 'Sesh Quiz'}</h2>
+            <h2 className="dash-section-title">{QUIZ_TITLE}</h2>
           </div>
           <p className="host-quiz-status">{quizStatusLine(quiz?.summary)}</p>
           <button type="button" className="btn-luxury-gold" onClick={onOpenQuiz}>
@@ -530,7 +518,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
         {teams.length === 0 && <p className="host-note">There are no teams yet. Create some in the Teams section.</p>}
 
         <div className="er-step">
-          <span className="er-label">Which team lost? {DEFAULT_DRAW} of them are drawn to drink</span>
+          <span className="er-label">Which team lost? {DEFAULT_DRAW} of their drinkers are drawn</span>
           <div className="er-teams">
             {teams.map((t) => (
               <button
@@ -551,11 +539,13 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
 
         {loser && (
           <div className="er-step">
-            <div className="er-step er-count-row">
-              <span className="er-label">Players to draw from {loser.name}</span>
-              <DrawCount value={n} max={maxN} onChange={(v) => setCount(Math.min(Math.max(1, v), maxN))} />
-            </div>
-            <VinegarNote team={loser} />
+            {maxN > 0 && (
+              <div className="er-step er-count-row">
+                <span className="er-label">Players to draw from {loser.name}</span>
+                <DrawCount value={n} max={maxN} onChange={(v) => setCount(clampDrawCount(v, maxN))} />
+              </div>
+            )}
+            <DrinkerNote team={loser} />
           </div>
         )}
 
@@ -610,7 +600,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
         )}
 
         <button type="button" className="btn-luxury-gold er-go" onClick={end} disabled={busy || !loser}>
-          {busy ? 'Drawing...' : loser ? `End round · draw ${n} from ${loser.name}` : 'Tap the losing team'}
+          {busy ? 'Drawing...' : loser ? (n > 0 ? `End round · draw ${n} from ${loser.name}` : `End round · no drinkers on ${loser.name}`) : 'Tap the losing team'}
         </button>
         <button type="button" className="link danger" onClick={onLobby} disabled={busy}>
           Cancel round and go back to the lobby
@@ -629,8 +619,8 @@ function Results({ game, teamsState, players, notify, onLobby }) {
   const winner = teams.find((t) => t.id === round?.winner_team_id) || null
   const picked = (round?.picked_player_ids || []).map((id) => players.find((p) => p.id === id)).filter(Boolean)
   const [count, setCount] = useState(null)
-  const maxN = loser?.memberCount || 0
-  const n = Math.min(Math.max(1, count ?? (round?.pick_count || defaultDrawCount(maxN))), Math.max(1, maxN))
+  const maxN = eligibleDrinkers(loser?.members).length // only guests who drink can be drawn
+  const n = clampDrawCount(count ?? (round?.pick_count || defaultDrawCount(maxN)), maxN)
 
   async function redraw() {
     if (!loser) return
@@ -661,30 +651,31 @@ function Results({ game, teamsState, players, notify, onLobby }) {
       ) : (
         <p className="host-note">Waiting for the round to load...</p>
       )}
+      {loser && picked.length === 0 && (
+        <p className="host-note">
+          <strong>No drinkers on {loser.name}.</strong> Nobody was drawn.
+        </p>
+      )}
       {picked.length > 0 && (
         <ul className="host-person-list">
-          {picked.map((p) => {
-            const penalty = penaltyOf(p)
-            return (
-              <li key={p.id} className="host-person-row is-static">
-                <Avatar player={p} size={34} />
-                <span className="host-person-name">{p.name}</span>
-                <span className={`host-penalty is-${penalty}`}>
-                  {penalty === 'vinegar' && <IconVinegar size={12} />}
-                  {PENALTY_LABEL[penalty]}
-                </span>
-              </li>
-            )
-          })}
+          {picked.map((p) => (
+            <li key={p.id} className="host-person-row is-static">
+              <Avatar player={p} size={34} />
+              <span className="host-person-name">{p.name}</span>
+              <span className="host-penalty is-drink">Drink</span>
+            </li>
+          ))}
         </ul>
       )}
 
       {loser && (
         <div className="admin-redraw">
-          <div className="er-step er-count-row">
-            <span className="er-label">Players to draw</span>
-            <DrawCount value={n} max={maxN} onChange={(v) => setCount(Math.min(Math.max(1, v), maxN))} />
-          </div>
+          {maxN > 0 && (
+            <div className="er-step er-count-row">
+              <span className="er-label">Players to draw</span>
+              <DrawCount value={n} max={maxN} onChange={(v) => setCount(clampDrawCount(v, maxN))} />
+            </div>
+          )}
           <button type="button" className="btn-luxury-outline host-btn-block" onClick={redraw} disabled={busy || maxN === 0}>
             {busy ? 'Drawing...' : 'Re-draw'}
           </button>
@@ -704,7 +695,7 @@ const TV_VIEWS = [
   { id: 'auto', label: 'Auto' },
   { id: 'lobby', label: 'Lobby' },
   { id: 'teams', label: 'Teams' },
-  { id: 'quiz', label: 'Quiz board' },
+  { id: 'quiz', label: 'Kahoot Sesh points' },
 ]
 
 const clock = (iso) => {
@@ -743,7 +734,7 @@ function TvStatus({ game, quiz, notify, onCancel }) {
     now = `Results · ${title}`
     next = 'Lobby, when you go back to the lobby'
   } else if (quizOn) {
-    now = quiz.quizTitle || 'Sesh Quiz'
+    now = QUIZ_TITLE
     next = 'Follows the quiz'
   } else if (phase === 'count') {
     now = `Next game in ${Math.max(1, Math.ceil(left / 1000))}`
@@ -752,7 +743,7 @@ function TvStatus({ game, quiz, notify, onCancel }) {
     now = `Up next · ${nextGame.title}`
     next = 'Start the round below'
   } else {
-    now = tvView === 'teams' ? 'Team standings' : tvView === 'quiz' ? 'Quiz leaderboard' : 'Lobby'
+    now = tvView === 'teams' ? 'Team standings' : tvView === 'quiz' ? `${QUIZ_TITLE} points` : 'Lobby'
     if (nextGame && left != null && left > 0) next = `${nextGame.title} starts by itself at ${clock(nextGameAt)} (in ${mmss(left)})`
     else if (nextGame) next = `${nextGame.title} · set a time or start it below`
     else next = 'No games left in the line-up'

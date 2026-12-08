@@ -269,7 +269,7 @@ end $$;
 alter table players add column if not exists is_admin boolean not null default false;
 
 -- Catalogue of party games. Guests can see the list (view only); admins pick from it.
--- kind 'quiz' launches the Sesh Quiz; 'party' is played in the room.
+-- kind 'quiz' launches Kahoot Sesh (the one quiz); 'party' is played in the room.
 create table if not exists games (
   id uuid primary key default gen_random_uuid(),
   position int not null default 0,
@@ -310,7 +310,8 @@ create table if not exists game_rounds (
   created_at timestamptz default now()
 );
 
--- Points awarded to a whole team (round wins etc.). Team total = member scores + team_scores.
+-- Points awarded to a whole team (round wins etc.). A team total = the sum of its team_scores rows
+-- only: members' individual points (scores) never count towards it.
 create table if not exists team_scores (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references teams(id) on delete cascade,
@@ -354,16 +355,17 @@ end $$;
 
 -- =====================================================================================
 -- PART 6: TEAM-ONLY POINTS
--- Points belong to teams only (no individual points). Quiz answers award their team via
--- team_scores with an idempotent award_key ('quiz:<run>:<question>:<player>').
+-- Team points live in team_scores, with an idempotent award_key (used by the one team point
+-- Kahoot Sesh gives its winning team, 'kahoot:<run>:team:<team>'). Individual points are in `scores`
+-- (PART 7). A team total is the sum of its team_scores rows only.
 -- =====================================================================================
 alter table team_scores add column if not exists award_key text;
 create unique index if not exists team_scores_award_key_key on team_scores (award_key);
 
 -- =====================================================================================
 -- PART 7: QUIZ INDIVIDUAL POINTS + TV DISPLAY
--- The quiz awards each player individual points (scores, award_key 'quiz:<run>:<q>:<player>')
--- as well as their team (team_scores). Other games stay team-only.
+-- The quiz awards each player individual points (scores, award_key 'quiz:<run>:<q>:<player>') and
+-- nothing per answer to their team. Other games stay team-only.
 -- tv_view picks what the big-screen display (?tv) shows when no game is running:
 -- 'auto' (follow the game), 'lobby', 'teams' (team standings), 'quiz' (individual quiz board).
 -- =====================================================================================
@@ -383,8 +385,8 @@ alter table game_state add column if not exists next_game_at timestamptz;
 
 -- =====================================================================================
 -- PART 9: NON-DRINKERS
--- Guests tick "I don't drink" at sign-up. They can still be drawn at the end of a round, but take a
--- shot of vinegar instead of drinking.
+-- Guests tick "I don't drink" at sign-up. They are never drawn at the end of a round: only guests
+-- who drink can be drawn from the losing team (if nobody on it drinks, nobody is drawn).
 -- =====================================================================================
 alter table players add column if not exists no_drink boolean not null default false;
 
@@ -407,6 +409,7 @@ create unique index if not exists teams_symbol_unique on teams (symbol) where sy
 
 -- =====================================================================================
 -- PART 12: KAHOOT (a second quiz game next to the Christmas "Sesh Quiz")
+-- NOTE: PART 13 merges the two quizzes into one game, "Kahoot Sesh". Run PART 13 after this part.
 -- Questions and games now belong to a quiz set: 'sesh' (the Christmas Sesh Quiz) or 'kahoot'
 -- (general knowledge, every player for themselves). Starting a quiz game snapshots only the
 -- questions of that game's set and records the set on quiz_state, so every phone and the TV
@@ -427,7 +430,7 @@ update games set quiz_set = 'sesh' where title = 'Sesh Quiz' and quiz_set is nul
 do $$
 declare p int;
 begin
-  if not exists (select 1 from games where title = 'Kahoot') then
+  if not exists (select 1 from games where title in ('Kahoot', 'Kahoot Sesh')) then
     select position into p from games where title = 'Sesh Quiz' limit 1;
     if p is null then
       select coalesce(max(position), -1) into p from games;
@@ -471,59 +474,104 @@ from (values
 where not exists (select 1 from quiz_questions where quiz_set = 'kahoot');
 
 -- =====================================================================================
--- PART 13: NEW GAMES LIST + KAHOOT AUTO-ADVANCE
--- 1) The game catalogue becomes exactly the owner's list, in this order:
---      1 Head, Shoulders, Knees, Toes, Cup   2 Beer Pong   3 Kahoot   4 Balloon Cup Blow-Off
+-- PART 13: ONE QUIZ (KAHOOT SESH), THE NEW GAMES LIST, AUTO-ADVANCE
+-- Running this on a fresh database (after PART 12) gives the state the app expects. It is safe to
+-- run on its own and to run more than once.
+-- 1) ONE QUIZ. The two quizzes become one game called "Kahoot Sesh" (every player for themselves,
+--    individual points per answer, auto-advance, 1 team point at the end for the team with the most
+--    high scorers). Every question is now in the 'kahoot' set: the old Christmas ('sesh') questions
+--    move to the end of it, after the 20 general-knowledge ones (positions 20-34). The quiz_set
+--    columns stay (their default is now 'kahoot'), but there is only one set.
+-- 2) GAMES. The catalogue becomes exactly the owner's list, in this order:
+--      1 Head, Shoulders, Knees, Toes, Cup   2 Beer Pong   3 Kahoot Sesh   4 Balloon Cup Blow-Off
 --      5 Cup Tic-Tac-Toe   6 Uno   7 Don't Touch the Colour   8 Musical Cups
---    The older games (Beer Pong & Cup Flip, The SeshMas Grand Finale, Blind Christmas Drink
---    Tasting, Sesh Quiz, Dance-Off & Musical Chairs) are switched off (active = false), never
---    deleted, because rounds and history point at them. Admins can switch any game back on from
---    Admin > Games > Game list > Edit. The Kahoot row (and its id) is kept, only moved.
---    The block runs ONCE (it is skipped when the first new game already exists), so running this
---    file again never undoes what the admins have changed since. The Sesh Quiz questions are untouched.
--- 2) Kahoot auto-advance: quiz_state.auto_advance (default on) lets an admin pause/resume the
---    automatic reveal and next question. The app treats a missing column as "on", so the app keeps
---    working before this part has been run (only the pause switch needs it).
--- Safe to run on its own and to run more than once.
+--    The "Kahoot" row (and its id) is kept and renamed "Kahoot Sesh". The old games (Beer Pong &
+--    Cup Flip, The SeshMas Grand Finale, Blind Christmas Drink Tasting, Sesh Quiz, Dance-Off &
+--    Musical Chairs) are DELETED; finished rounds keep their game_title text. The names and the
+--    running order are only set the first time (while "Kahoot Sesh" does not exist yet), so running
+--    this again never undoes what the admins changed since.
+-- 3) quiz_state.auto_advance (default on) lets an admin pause/resume the automatic reveal and next
+--    question. The app treats a missing column as "on", so it keeps working before this part has
+--    been run (only the pause switch needs it).
 -- =====================================================================================
 alter table quiz_state add column if not exists auto_advance boolean not null default true;
 
-do $$
-begin
-  if not exists (select 1 from games where title = 'Head, Shoulders, Knees, Toes, Cup') then
-    insert into games (position, title, description, kind, active) values
-      (0, 'Head, Shoulders, Knees, Toes, Cup', 'Sing, touch, then grab the cup before anyone else.', 'party', true),
-      (1, 'Beer Pong', 'Sink the ball in their cups before they sink yours.', 'party', true),
-      (3, 'Balloon Cup Blow-Off', 'Let the balloon fly and knock that cup off the table!', 'party', true),
-      (4, 'Cup Tic-Tac-Toe', 'Three cups in a row wins. Outsmart the other team.', 'party', true),
-      (5, 'Uno', 'Match the card, dodge the Draw 4 and shout UNO!', 'party', true),
-      (6, 'Don''t Touch the Colour', 'One colour is banned. Touch it and you''re out.', 'party', true),
-      (7, 'Musical Cups', 'Dance till the music stops, then grab a cup fast!', 'party', true)
-    on conflict (title) do nothing;
+-- ONE SET: everything is 'kahoot' from now on
+alter table quiz_questions alter column quiz_set set default 'kahoot';
+alter table quiz_state alter column quiz_set set default 'kahoot';
+update quiz_state set quiz_set = 'kahoot' where quiz_set <> 'kahoot';
 
-    -- running order (Kahoot keeps its row and id, it only moves to place 3)
+-- the former Sesh Quiz (Christmas) questions go after the general-knowledge ones, in their old order
+do $$
+declare start_pos int;
+begin
+  if exists (select 1 from quiz_questions where quiz_set <> 'kahoot') then
+    select coalesce(max(position) + 1, 0) into start_pos from quiz_questions where quiz_set = 'kahoot';
+    update quiz_questions q
+    set quiz_set = 'kahoot', position = start_pos + r.n
+    from (
+      select id, row_number() over (order by position, created_at, id) - 1 as n
+      from quiz_questions
+      where quiz_set <> 'kahoot'
+    ) r
+    where q.id = r.id;
+  end if;
+end $$;
+
+do $$
+declare fresh boolean;
+begin
+  fresh := not exists (select 1 from games where title = 'Kahoot Sesh');
+
+  -- the one quiz game: the old Kahoot row renamed (or created if it is somehow missing)
+  if fresh then
+    if exists (select 1 from games where title = 'Kahoot') then
+      update games
+      set title = 'Kahoot Sesh',
+          description = 'Trivia on every phone: every player for themselves',
+          kind = 'quiz', quiz_set = 'kahoot', active = true
+      where title = 'Kahoot';
+    else
+      insert into games (position, title, description, kind, quiz_set, active)
+      values (2, 'Kahoot Sesh', 'Trivia on every phone: every player for themselves', 'quiz', 'kahoot', true);
+    end if;
+  end if;
+
+  -- the seven party games (never overwrites a game that is already there)
+  insert into games (position, title, description, kind, active) values
+    (0, 'Head, Shoulders, Knees, Toes, Cup', 'Sing, touch, then grab the cup before anyone else.', 'party', true),
+    (1, 'Beer Pong', 'Sink the ball in their cups before they sink yours.', 'party', true),
+    (3, 'Balloon Cup Blow-Off', 'Let the balloon fly and knock that cup off the table!', 'party', true),
+    (4, 'Cup Tic-Tac-Toe', 'Three cups in a row wins. Outsmart the other team.', 'party', true),
+    (5, 'Uno', 'Match the card, dodge the Draw 4 and shout UNO!', 'party', true),
+    (6, 'Don''t Touch the Colour', 'One colour is banned. Touch it and you''re out.', 'party', true),
+    (7, 'Musical Cups', 'Dance till the music stops, then grab a cup fast!', 'party', true)
+  on conflict (title) do nothing;
+
+  -- the old games and the Sesh Quiz game row are removed (rounds and game_state fall back to
+  -- game_id = null); a stray extra "Kahoot" row would be a duplicate of Kahoot Sesh
+  delete from games where title in (
+    'Beer Pong & Cup Flip',
+    'The SeshMas Grand Finale',
+    'Blind Christmas Drink Tasting',
+    'Blind Holiday Drink Tasting',
+    'Sesh Quiz',
+    'Dance-Off & Musical Chairs',
+    'Kahoot'
+  );
+
+  -- running order, first run only
+  if fresh then
     update games g set position = v.position, active = true
     from (values
       ('Head, Shoulders, Knees, Toes, Cup', 0),
       ('Beer Pong', 1),
-      ('Kahoot', 2),
+      ('Kahoot Sesh', 2),
       ('Balloon Cup Blow-Off', 3),
       ('Cup Tic-Tac-Toe', 4),
       ('Uno', 5),
       ('Don''t Touch the Colour', 6),
       ('Musical Cups', 7)
-    ) as v(title, position)
-    where g.title = v.title;
-
-    -- the old games are hidden from guests, admins and the TV, but kept for the history
-    update games g set active = false, position = v.position
-    from (values
-      ('Beer Pong & Cup Flip', 100),
-      ('The SeshMas Grand Finale', 101),
-      ('Blind Christmas Drink Tasting', 102),
-      ('Blind Holiday Drink Tasting', 102),
-      ('Sesh Quiz', 103),
-      ('Dance-Off & Musical Chairs', 104)
     ) as v(title, position)
     where g.title = v.title;
   end if;

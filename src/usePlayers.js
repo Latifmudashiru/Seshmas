@@ -3,8 +3,8 @@ import { supabase } from './supabase'
 import { useLive } from './useLive'
 import { loadSession, saveMe } from './session'
 
-// Everyone who joined, in name order. There are no individual points: points belong to teams
-// (see useTeams), so there is no ranking here.
+// Everyone who joined, in name order. No points here: team points come from useTeams (team_scores)
+// and individual Kahoot Sesh points from useScores (scores).
 // Last list fetched, shared by every screen: a screen that opens later (My QR, Guests, a profile)
 // shows it instantly and refreshes in the background instead of waiting on a fresh download.
 let cache = null

@@ -1475,15 +1475,6 @@
   letter-spacing: 0.06em;
   box-shadow: 0 0 30px rgba(244, 200, 110, 0.45);
 }
-.gl-verdict-drink.is-vinegar {
-  padding: 12px 20px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, #d6f58a, #8fc43c);
-  color: #12240a;
-  font-size: 22px;
-  line-height: 1.1;
-  box-shadow: 0 0 30px rgba(160, 215, 80, 0.45);
-}
 .gl-verdict-sub {
   margin: 4px 0 0;
   font-size: 14px;
@@ -1536,11 +1527,6 @@
 .gl-over-tag.is-drink {
   color: #2a1404;
   background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
-}
-.gl-over-tag.is-vinegar {
-  color: #d9ff9e;
-  background: rgba(140, 200, 60, 0.16);
-  border: 1px solid rgba(170, 225, 90, 0.7);
 }
 .gl-over-person {
   display: inline-flex;

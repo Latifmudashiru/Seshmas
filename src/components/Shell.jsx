@@ -4,7 +4,7 @@ import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
 import { useAdmin } from '../useAdmin'
 import { useGame } from '../useGame'
-import { useKahootAutoRun, useQuiz, useQuizAutoReveal } from '../useQuiz'
+import { useKahootAutoRun, useQuiz } from '../useQuiz'
 import Dashboard from './Dashboard'
 import Guests from './Guests'
 import Leaderboard from './Leaderboard'
@@ -52,12 +52,11 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     offsetMs: game.serverOffsetMs,
     clockReady: game.clockReady,
   })
-  useQuizAutoReveal(quiz, isAdmin)
   useKahootAutoRun(quiz, isAdmin)
 
   const me = players.find((p) => p.id === playerId)
 
-  // When a Sesh Quiz round goes live, an admin device starts the quiz for everybody (the quiz
+  // When a Kahoot Sesh round goes live, an admin device starts the quiz for everybody (the quiz
   // start is compare-and-set, so two admins doing it at once is fine). Once per round.
   const quizStartedFor = useRef(null)
   const { actions: quizActions, available: quizAvailable, status: quizStatus } = quiz
@@ -68,10 +67,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     if (quizStartedFor.current === roundId) return
     quizStartedFor.current = roundId
     // On an error (e.g. no questions yet) we don't retry: the admin starts it from the Quiz section.
-    quizActions.start(game.quizSet || 'sesh').then((res) => {
+    quizActions.start().then((res) => {
       if (res?.skipped) quizStartedFor.current = null
     })
-  }, [isAdmin, game.status, game.kind, game.quizSet, roundId, quizAvailable, quizStatus, quizActions])
+  }, [isAdmin, game.status, game.kind, roundId, quizAvailable, quizStatus, quizActions])
 
   useEffect(() => {
     window.history.replaceState({ view: firstView.current, depth: 0 }, '', window.location.pathname)

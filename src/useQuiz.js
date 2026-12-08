@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
-import { useQuestionClock } from './useQuestionClock'
 import {
   addQuestion,
   deleteQuestion,
@@ -19,9 +18,9 @@ import {
   updateQuestion,
 } from './quizActions'
 import {
-  QUIZ_SET_KAHOOT,
-  QUIZ_SET_SESH,
+  QUIZ_TITLE,
   autoAdvanceOn,
+  canPauseAutoAdvance,
   countedQuestionIds,
   kahootAutoPlan,
   kahootNextInSeconds,
@@ -29,10 +28,7 @@ import {
   kahootTeamWinners,
   optionCounts,
   quizInsights,
-  quizSetTitle,
   quizStandings,
-  quizTeamStandings,
-  setOf,
 } from './quizLogic'
 
 const LIVE_POLL_MS = 5000 // quiz_state while a question/reveal is on screen
@@ -45,7 +41,7 @@ const LOCKED_MSG = 'Editing is locked while the quiz is running.'
 // exposes derived values plus stable `actions`. Players come from the caller (their rows carry
 // big base64 selfies, so we never fetch them here).
 // `watchAnswers` lets a passive viewer (the TV display) keep the answer count fresh without being an admin.
-// `offsetMs` is the server clock minus this device's clock (useGame's serverOffsetMs): the Kahoot
+// `offsetMs` is the server clock minus this device's clock (useGame's serverOffsetMs): the
 // auto-advance and its "Next question in N" countdown use the server-corrected time.
 export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = false, offsetMs = 0, clockReady = true }) {
   const [state, setState] = useState(null)
@@ -56,8 +52,6 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const [pending, setPending] = useState(null) // optimistic local answer { runId, questionId, choice, msTaken }
   const [busy, setBusy] = useState(false)
   const [lastError, setLastError] = useState(null)
-  // which question set the editor and the manual "Start" button work on (a run's own set wins while one is on)
-  const [selectedSet, setSelectedSet] = useState(QUIZ_SET_SESH)
 
   // latest values for callbacks that useLive captured at mount
   const stateRef = useRef(null)
@@ -66,7 +60,6 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const statusRef = useRef('idle')
   const pendingRef = useRef(null)
   const busyRef = useRef(false)
-  const selectedSetRef = useRef(QUIZ_SET_SESH)
   const isAdminRef = useRef(isAdmin)
   const stateSeq = useRef({ issued: 0, applied: 0 })
   const answersSeq = useRef({ issued: 0, applied: 0 })
@@ -75,10 +68,6 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   useEffect(() => {
     isAdminRef.current = isAdmin
   }, [isAdmin])
-
-  useEffect(() => {
-    selectedSetRef.current = selectedSet
-  }, [selectedSet])
 
   // ---------- fetchers ----------
 
@@ -118,7 +107,6 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     if (prevRun !== nextRun) {
       // new run: drop the old run's answers right away and fetch the new ones here (not in an effect)
       runIdRef.current = nextRun
-      if (nextRun) setSelectedSet(setOf(row)) // the editor follows the set that is being played
       answersSeq.current.applied = answersSeq.current.issued
       setAnswers([])
       setPending(null)
@@ -194,11 +182,8 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   // ---------- derived ----------
 
   const questionsById = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions])
-  // the set this run plays (or, with no run on, the one the admin has selected)
-  const quizSet = status === 'idle' ? selectedSet : setOf(state)
-  const isKahoot = quizSet === QUIZ_SET_KAHOOT
-  const quizTitle = quizSetTitle(quizSet)
-  const selectedQuestions = useMemo(() => inQuizSet(questions, selectedSet), [questions, selectedSet])
+  // the one quiz set: every question is in it
+  const quizQuestions = useMemo(() => inQuizSet(questions), [questions])
   const runId = state?.run_id || null
   const currentQuestionId = state?.current_question_id || null
   const currentQuestion = (currentQuestionId && questionsById.get(currentQuestionId)) || null
@@ -231,14 +216,14 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   // admins run the quiz and do not answer
   const totalPlayers = playerList.filter((p) => !p.is_admin).length
 
-  // This run's results: individual points (admin/TV see all, a guest only their own) and per TEAM
+  // This run's results: individual points (admin/TV see all, a guest only their own). Team points
+  // are separate (team_scores): the only one this quiz gives is the finale point below.
   const counted = countedQuestionIds(state)
   const standings = quizStandings(answers, questionsById, counted, playerList)
   const myStanding = standings.find((s) => s.player_id === playerId) || null
-  const teamStandings = quizTeamStandings(answers, questionsById, counted, playerList, teams || [])
-  // Kahoot finale: who the high scorers are and which team(s) win the point (null in other cases)
+  // Finale: who the high scorers are and which team(s) win the point (null until it finishes)
   const kahootResult =
-    isKahoot && status === 'finished'
+    status === 'finished'
       ? kahootTeamWinners(playerList, standings.map((s) => ({ player_id: s.player_id, points: s.points })))
       : null
   // top 5 / streaks / drops / stinkers for the TV leaderboard; a guest's own line for their phone
@@ -247,8 +232,8 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   const currentOptionCounts = useMemo(() => optionCounts(currentAnswers, currentQuestionId), [currentAnswers, currentQuestionId])
 
   const summary = useMemo(
-    () => ({ available, status, questionNumber, runQuestionCount, questionCount: selectedQuestions.length, quizSet, title: quizTitle }),
-    [available, status, questionNumber, runQuestionCount, selectedQuestions.length, quizSet, quizTitle],
+    () => ({ available, status, questionNumber, runQuestionCount, questionCount: quizQuestions.length, title: QUIZ_TITLE }),
+    [available, status, questionNumber, runQuestionCount, quizQuestions.length],
   )
 
   // ---------- actions ----------
@@ -295,15 +280,14 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     }
 
     return {
-      // `set` is the game's quiz set; without it the manual start uses the admin's selected set
-      start: (set) => exec(() => startQuiz(supabase, stateRef.current, questionsRef.current, set || selectedSetRef.current), refreshState),
+      start: () => exec(() => startQuiz(supabase, stateRef.current, questionsRef.current), refreshState),
       reveal: () => exec(() => revealQuestion(supabase, stateRef.current, byId()), refreshState),
       next: () => exec(() => nextQuestion(supabase, stateRef.current, byId()), refreshState),
       end: () => exec(() => endQuiz(supabase, stateRef.current, byId()), refreshState),
       reset: () => exec(() => resetQuiz(supabase, stateRef.current, byId()), refreshState),
-      // pause / resume the Kahoot auto-advance (not through exec: it never moves the quiz)
+      // pause / resume the auto-advance (not through exec: it never moves the quiz)
       setAutoAdvance: async (on) => {
-        const res = await setAutoAdvance(supabase, on)
+        const res = await setAutoAdvance(supabase, on, stateRef.current)
         await loadState()
         return res
       },
@@ -341,10 +325,10 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
         return res
       },
 
-      add: (input) => edit(() => addQuestion(supabase, input, questionsRef.current, selectedSetRef.current)),
+      add: (input) => edit(() => addQuestion(supabase, input, questionsRef.current)),
       update: (id, input) => edit(() => updateQuestion(supabase, id, input)),
       remove: (id) => edit(() => deleteQuestion(supabase, id)),
-      loadSamples: () => edit(() => loadSampleQuestions(supabase, questionsRef.current, selectedSetRef.current)),
+      loadSamples: () => edit(() => loadSampleQuestions(supabase, questionsRef.current)),
       clearError: () => setLastError(null),
     }
   }, [exec, loadState, loadAnswers, loadQuestions, playerId])
@@ -355,17 +339,14 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     state,
     status,
     runId,
-    questions: selectedQuestions, // the selected set's questions, already sorted by fetchQuestions
-    allQuestions: questions,
+    questions: quizQuestions, // the quiz's questions, already sorted by fetchQuestions
     questionsById,
-    quizSet,
-    isKahoot,
     autoAdvance: autoAdvanceOn(state),
+    canPause: canPauseAutoAdvance(state), // false until PART 13 adds quiz_state.auto_advance
     offsetMs,
     clockReady,
-    quizTitle,
-    selectedSet,
-    setSelectedSet,
+    quizTitle: QUIZ_TITLE,
+    teams: teams || [],
     kahootResult,
     runQuestionCount,
     questionNumber,
@@ -376,7 +357,6 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     totalPlayers,
     standings,
     myStanding,
-    teamStandings,
     insights,
     myInsight,
     currentOptionCounts,
@@ -388,49 +368,17 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
   }
 }
 
-// Admin devices only: when the question's timer runs out, or everyone has answered, reveal it
-// (after a short beat so guests see "Answer locked"). Runs in Shell so it works wherever the admin
-// is in the app. Several admins doing this at once is safe: the transition is compare-and-set and
-// the awarding is idempotent. Fires at most once per run + question (retries only after a failure).
-export function useQuizAutoReveal(quiz, isAdmin) {
-  const { status, runId, questionNumber, currentQuestion, answeredCount, totalPlayers, actions, state } = quiz
-  // Kahoot reveals through useKahootAutoRun (server clock, can be paused); this one is the Sesh Quiz's
-  const active = !!isAdmin && status === 'question' && !quiz.isKahoot
-  const clock = useQuestionClock(runId, state?.current_question_id || null, currentQuestion?.time_limit_s, active)
-  const everyoneAnswered = totalPlayers > 0 && answeredCount >= totalPlayers
-  const due = active && (clock.expired || everyoneAnswered)
-  const key = `${runId}:${questionNumber}`
-
-  const firedKey = useRef(null)
-  const [attempt, setAttempt] = useState({ key: null, n: 0 })
-  const attempts = attempt.key === key ? attempt.n : 0
-
-  useEffect(() => {
-    if (!due || firedKey.current === key || attempts >= 5) return undefined
-    const t = setTimeout(async () => {
-      firedKey.current = key
-      const res = await actions.reveal()
-      if (res?.error || res?.skipped) {
-        // try again a bit later (network blip, or another action was in flight)
-        firedKey.current = null
-        setAttempt({ key, n: attempts + 1 })
-      }
-    }, attempts === 0 ? 700 : 3000)
-    return () => clearTimeout(t)
-  }, [due, key, attempts, actions])
-}
-
-// The Kahoot driver. Runs on every admin phone and on the TV (`drives`), never on guest phones. For a
-// Kahoot run it reveals the question when its time is up or everyone has answered, then, a few
-// seconds into the reveal, moves to the next question (or finishes after the last one, which awards
-// the Kahoot team point). All deadlines are server time (the quiz_state.started_at written with the
+// The quiz driver. Runs on every admin phone and on the TV (`drives`), never on guest phones. It
+// reveals the question when its time is up or everyone has answered, then, a few seconds into the
+// reveal, moves to the next question (or finishes after the last one, which awards the team
+// point). All deadlines are server time (the quiz_state.started_at written with the
 // server clock + this device's measured offset). Several drivers at once is safe: reveal/next are
 // compare-and-set on quiz_state.version, so exactly one of them moves the quiz and the rest just
 // refetch. Admin buttons stay as overrides, and an admin can pause the whole thing
-// (quiz_state.auto_advance = false). Does nothing for the Sesh Quiz, which stays manual.
+// (quiz_state.auto_advance = false).
 export function useKahootAutoRun(quiz, drives) {
-  const { state, status, isKahoot, currentQuestion, answeredCount, totalPlayers, offsetMs, clockReady, actions, runId, questionNumber } = quiz
-  const on = !!drives && clockReady && isKahoot && (status === 'question' || status === 'reveal') && autoAdvanceOn(state)
+  const { state, status, currentQuestion, answeredCount, totalPlayers, offsetMs, clockReady, actions, runId, questionNumber } = quiz
+  const on = !!drives && clockReady && (status === 'question' || status === 'reveal') && autoAdvanceOn(state)
   const key = `${runId}:${questionNumber}:${status}`
 
   // when this device first saw the phase (server time): stands in for a missing started_at
@@ -471,11 +419,11 @@ export function useKahootAutoRun(quiz, drives) {
 const serverClock = (offsetMs) => Date.now() + offsetMs
 
 // "Next question in N" for the reveal screen (phones and TV): whole seconds left, or null when the
-// run will not advance by itself (Sesh Quiz, paused, not a reveal). Re-renders only the caller, once
-// a second, while a Kahoot reveal is on screen.
+// run will not advance by itself (paused, not a reveal). Re-renders only the caller, once a second,
+// while a reveal is on screen.
 export function useNextQuestionCountdown(quiz) {
-  const { state, status, isKahoot, offsetMs } = quiz
-  const live = isKahoot && status === 'reveal' && autoAdvanceOn(state)
+  const { state, status, offsetMs } = quiz
+  const live = status === 'reveal' && autoAdvanceOn(state)
   const [, setTick] = useState(0)
   useEffect(() => {
     if (!live) return undefined

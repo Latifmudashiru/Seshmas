@@ -1,5 +1,6 @@
 -- =====================================================================================
 -- PART 12: KAHOOT (a second quiz game next to the Christmas "Sesh Quiz")
+-- NOTE: PART 13 merges the two quizzes into one game, "Kahoot Sesh". Run PART 13 after this part.
 -- Questions and games now belong to a quiz set: 'sesh' (the Christmas Sesh Quiz) or 'kahoot'
 -- (general knowledge, every player for themselves). Starting a quiz game snapshots only the
 -- questions of that game's set and records the set on quiz_state, so every phone and the TV
@@ -20,7 +21,7 @@ update games set quiz_set = 'sesh' where title = 'Sesh Quiz' and quiz_set is nul
 do $$
 declare p int;
 begin
-  if not exists (select 1 from games where title = 'Kahoot') then
+  if not exists (select 1 from games where title in ('Kahoot', 'Kahoot Sesh')) then
     select position into p from games where title = 'Sesh Quiz' limit 1;
     if p is null then
       select coalesce(max(position), -1) into p from games;

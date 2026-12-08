@@ -51,8 +51,8 @@ export function useTeams(playerId) {
   const me = useMemo(() => players.find((p) => p.id === playerId) || null, [players, playerId])
   const myTeamId = me?.team_id || null
 
-  // Points belong to teams only: a team's total is the sum of its team_scores rows
-  // (round wins, quiz answers, admin adjustments).
+  // A team's total is the sum of its team_scores rows and nothing else (round wins, admin
+  // adjustments and the Kahoot Sesh team point). Members' individual points (scores) never count.
   const teamTotals = useMemo(() => {
     const map = {}
     for (const s of teamScores) map[s.team_id] = (map[s.team_id] || 0) + s.points

@@ -36,17 +36,31 @@ export function pickRandom(ids, n, randInt = secureInt) {
   return pool.slice(0, count)
 }
 
-// Round-end draw: when a round ends, this many members of the losing team are drawn (everyone if
-// the team is smaller). Every member can be drawn. Someone who ticked "I don't drink" at sign-up
-// takes a shot of vinegar instead of drinking.
+// Round-end draw: when a round ends, this many members of the losing team are drawn to drink. Only
+// guests who drink can be drawn: anyone who ticked "I don't drink" at sign-up (players.no_drink) is
+// never in the pool. So at most the number of drinkers on the team is drawn, and if there are none
+// nobody is drawn.
 export const DEFAULT_DRAW = 2
 
-export const defaultDrawCount = (memberCount) => Math.max(1, Math.min(DEFAULT_DRAW, Math.floor(Number(memberCount)) || 0))
+// Members of a team who can be drawn (everyone who has not ticked "I don't drink").
+export const eligibleDrinkers = (members) => (members || []).filter((m) => m && !m.no_drink)
 
-// What a drawn player has to do: 'vinegar' for guests who don't drink, otherwise 'drink'.
-export const penaltyOf = (player) => (player?.no_drink ? 'vinegar' : 'drink')
+// How many are drawn by default, given how many drinkers the team has: 2, or fewer if the team has fewer.
+export const defaultDrawCount = (eligibleCount) => Math.max(0, Math.min(DEFAULT_DRAW, Math.floor(Number(eligibleCount)) || 0))
 
-export const PENALTY_LABEL = { drink: 'Drink', vinegar: 'Vinegar shot' }
+// Keeps an admin-chosen count between 1 and the number of drinkers (0 when there are none).
+export const clampDrawCount = (n, eligibleCount) => {
+  const max = Math.max(0, Math.floor(Number(eligibleCount)) || 0)
+  const v = Math.floor(Number(n))
+  return Math.min(max, Math.max(max > 0 ? 1 : 0, Number.isFinite(v) ? v : DEFAULT_DRAW))
+}
+
+// The ids drawn from a losing team: `count` distinct random picks (capped at how many are
+// eligible) out of the members who drink. Never someone with no_drink. `rand` is for tests.
+export function drawDrinkerIds(members, count, rand) {
+  const pool = eligibleDrinkers(members).map((m) => m.id)
+  return pickRandom(pool, Math.min(Math.max(0, Math.floor(Number(count)) || 0), pool.length), rand)
+}
 
 // Milliseconds left in a countdown, given the server-corrected "now".
 export function countdownRemainingMs(state, serverNowMs) {

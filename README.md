@@ -9,7 +9,7 @@ This is a first draft for testing.
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it. (If you ran an older
    version before, run only the blocks you are missing: "PART 2: DIRECT MESSAGES", "PART 3: TEAMS AS REAL ROWS"
-   and "PART 4: SESH QUIZ" at the bottom. Each block is safe to re-run. PART 3 creates the team columns and the
+   and "PART 4: SESH QUIZ" (the quiz tables) at the bottom. Each block is safe to re-run. PART 3 creates the team columns and the
    photo columns, so run it before anyone joins. PART 5 adds admins and games, PART 6 team-only points.)
 3. Go to **Project Settings -> API** and copy the **Project URL** and the **anon public key**.
 4. Copy `.env.example` to `.env` and fill it in:
@@ -46,20 +46,24 @@ Admins can promote or demote other guests from **Admin -> Guests**. Admins get a
 "Admin Controls" card on the Party tab. The admin side has five sections:
 
 - **Games**: pick a game and a countdown (3-60 s) to start a round. Every guest phone locks to a synced countdown,
-  then a "Game on" screen (or the Sesh Quiz for the quiz game, which starts by itself). To end the round choose the
-  losing team (plus an optional winner and points). The app draws 2 random members of the losing team (everyone if it
-  has fewer; the admin can change the number) with `crypto.getRandomValues` and shows them on every phone and the TV.
-  Everyone on the team can be drawn: guests who ticked "I don't drink" at sign-up take a shot of vinegar instead of
-  drinking, and are tagged "Vinegar shot" everywhere (the others "Drink"). Re-draw and "Back to lobby" are there too.
+  then a "Game on" screen (or Kahoot Sesh for the quiz game, which starts by itself). To end the round choose the
+  losing team (plus an optional winner and points). The app draws 2 random members of the losing team who drink
+  (fewer if it has fewer drinkers; the admin can change the number, up to the number of drinkers) with
+  `crypto.getRandomValues` and shows them on every phone and the TV. Guests who ticked "I don't drink" at sign-up are
+  never drawn; if nobody on the losing team drinks, nobody is drawn and the admin screen, phones and TV say "No
+  drinkers on <team>". Re-draw and "Back to lobby" are there too.
   You can also add, edit, switch off/on, reorder and delete games. A switched-off game is hidden from guests, the TV,
   the Next game card and the auto-start (Edit -> uncheck Active). Tonight's line-up (PART 13 /
-  `supabase/part13_games.sql`): Head, Shoulders, Knees, Toes, Cup; Beer Pong; Kahoot; Balloon Cup Blow-Off; Cup
-  Tic-Tac-Toe; Uno; Don't Touch the Colour; Musical Cups. The older games are switched off, not deleted.
-- **Kahoot runs itself**: for the Kahoot quiz the answer is revealed when the timer ends or everyone has answered, then
+  `supabase/part13_games.sql`): Head, Shoulders, Knees, Toes, Cup; Beer Pong; Kahoot Sesh; Balloon Cup Blow-Off; Cup
+  Tic-Tac-Toe; Uno; Don't Touch the Colour; Musical Cups. The older games are deleted.
+- **Kahoot Sesh runs itself**: the answer is revealed when the timer ends or everyone has answered, then
   after about 7 seconds it moves on to the next question (and finishes after the last one, which awards the team point).
   Phones and the TV show "Next question in N". Any open admin phone or TV tab drives it (compare-and-set, so they never
-  double-advance); the admin buttons still work, and "Pause auto-advance" stops it (needs PART 13). The Sesh Quiz stays manual.
-- **Scores**: team totals, the individual quiz leaderboard, round history, manual +/- points for a team, reset (clears team and individual points). Only the Sesh Quiz awards individual points; every other game scores teams only.
+  double-advance); the admin buttons still work, and "Pause auto-advance" stops it (needs PART 13).
+- **Scores**: two separate things. Team points (`team_scores` only: the points an admin gives a team after a game round,
+  plus the one Kahoot Sesh team point) and individual points (`scores` only: Kahoot Sesh, every guest listed, 0 if they
+  have not scored). A team total never adds up its members' individual points. The Scores section also has round
+  history, manual +/- points for a team, and a reset (clears both).
 - **Teams**: create, edit and delete teams (name, a preset color, optional tagline), shuffle everyone across the teams that exist, add late arrivals, move a guest to any team (or none) by hand. There are no built-in teams.
 - **Guests**: promote/demote admins, remove a guest.
 - **Quiz**: open the quiz controls or edit the questions.
@@ -77,21 +81,23 @@ admin. Before going public, back it with real auth + RLS and move privileged wri
 The admin shuffles all joined players randomly and evenly across the teams they created, and can later add late joiners
 ("unassigned players") into the smallest teams. Team size is never capped.
 
-## Sesh Quiz
+## Kahoot Sesh
 
-A live quiz run by the admins: everyone answers each question on their own phone. The admin writes the
-questions (15 starter questions are included), then starts the quiz, reveals each answer and moves on.
+The one quiz game: everyone answers each question on their own phone, every player for themselves. The admin
+writes the questions (35 starter questions are included: 20 general knowledge, then 15 Christmas), then starts the
+quiz; it reveals each answer and moves on by itself.
 A correct answer scores 5 points plus a speed bonus of 0-5 (linear on the time left); a wrong or missing
-answer scores 0. When a question is revealed the points go to the player (`scores`) and to the player's team
-(`team_scores`); a player without a team still gets their own points. Revealing twice (or from two admin phones)
-never awards points twice (unique `award_key` on both tables).
+answer scores 0. When a question is revealed the points go to the player only (`scores`, the individual
+Kahoot Sesh points). When the quiz finishes, 1 team point (`team_scores`) goes to the team with the most high
+scorers (the top third of players, at least 3). Revealing twice (or from two admin phones)
+never awards points twice (unique `award_key`).
 
 ## TV display
 
 Open `/?tv` (Admin -> TV -> Open TV display) on the laptop that is plugged into the TV. It needs no login or party code,
 has no tab bar and is read-only: it follows the game and the quiz live (countdown, game on, quiz questions and
 answers, the drawn players) and never answers, advances or reveals anything itself. When no game is running it shows
-what Admin -> TV selects: Auto / Lobby (QR code, party code, games) / Team standings / Quiz leaderboard. A quiz
+what Admin -> TV selects: Auto / Lobby (QR code, party code, games) / Team standings / Kahoot Sesh points. A quiz
 started directly from the Quiz tab is shown too. The fullscreen button appears on mouse movement and hides after a
 few seconds. Needs PART 7 of `supabase/schema.sql` (`game_state.tv_view`).
 
