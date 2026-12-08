@@ -4,7 +4,7 @@ import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
 import { useAdmin } from '../useAdmin'
 import { useGame } from '../useGame'
-import { useQuiz, useQuizAutoReveal } from '../useQuiz'
+import { useKahootAutoRun, useQuiz, useQuizAutoReveal } from '../useQuiz'
 import Dashboard from './Dashboard'
 import Guests from './Guests'
 import Leaderboard from './Leaderboard'
@@ -44,8 +44,16 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   const teamsState = useTeams(playerId)
   const { isAdmin } = useAdmin(playerId)
   const game = useGame({ isAdmin })
-  const quiz = useQuiz({ playerId, players, teams: teamsState.teams, isAdmin })
+  const quiz = useQuiz({
+    playerId,
+    players,
+    teams: teamsState.teams,
+    isAdmin,
+    offsetMs: game.serverOffsetMs,
+    clockReady: game.clockReady,
+  })
   useQuizAutoReveal(quiz, isAdmin)
+  useKahootAutoRun(quiz, isAdmin)
 
   const me = players.find((p) => p.id === playerId)
 

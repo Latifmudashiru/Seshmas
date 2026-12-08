@@ -141,6 +141,43 @@ export const setOf = (row) => (row && row.quiz_set) || QUIZ_SET_SESH
 export const quizSetTitle = (set) => QUIZ_SET_TITLES[set] || QUIZ_SET_TITLES.sesh
 export const inQuizSet = (list, set) => (list || []).filter((q) => setOf(q) === (set || QUIZ_SET_SESH))
 
+// ---- Kahoot auto-advance ----
+// A Kahoot run drives itself: when a question's time is up (or everybody has answered) it reveals,
+// and KAHOOT_REVEAL_MS after the reveal it moves on to the next question (or finishes after the last
+// one). Every time here is SERVER time: quiz_state.started_at is the moment the question opened, then
+// the moment the reveal happened, both written with the server clock (see serverNowIso in quizActions).
+export const KAHOOT_REVEAL_MS = 7000 // how long the reveal stays up: the TV shows the answer ~2.5 s, then the leaderboard
+export const KAHOOT_ANSWER_GRACE_MS = 1000 // a little extra after the timer so late taps count
+export const KAHOOT_ALL_ANSWERED_DELAY_MS = 700 // beat after the last answer so phones show "Answer locked"
+
+// Auto-advance is on unless an admin paused it (rows from before PART 13 have no column: on).
+export const autoAdvanceOn = (state) => !state || state.auto_advance !== false
+
+// What a driver (an admin phone or the TV) should do next in a Kahoot run, and in how many ms:
+// { step: 'reveal' | 'next', inMs } or null (nothing to do: not Kahoot, paused, idle, or finished).
+// `serverNowMs` is the server-corrected clock. A missing started_at falls back to `fallbackStartMs`.
+export function kahootAutoPlan({ state, question, answered, total, serverNowMs, fallbackStartMs = null }) {
+  if (!state || setOf(state) !== QUIZ_SET_KAHOOT || !autoAdvanceOn(state)) return null
+  const parsed = state.started_at ? Date.parse(state.started_at) : NaN
+  const start = Number.isFinite(parsed) ? parsed : fallbackStartMs
+  if (start == null) return null
+  if (state.status === 'reveal') return { step: 'next', inMs: Math.max(0, start + KAHOOT_REVEAL_MS - serverNowMs) }
+  if (state.status !== 'question') return null
+  const limitMs = (Number(question?.time_limit_s) || DEFAULT_TIME_LIMIT_S) * 1000
+  const byTimer = Math.max(0, start + limitMs + KAHOOT_ANSWER_GRACE_MS - serverNowMs)
+  const everyone = total > 0 && answered >= total
+  return { step: 'reveal', inMs: everyone ? Math.min(byTimer, KAHOOT_ALL_ANSWERED_DELAY_MS) : byTimer }
+}
+
+// Whole seconds until a Kahoot run moves on from the reveal, or null when it will not (not Kahoot,
+// not a reveal, or paused).
+export function kahootNextInSeconds(state, serverNowMs) {
+  if (!state || state.status !== 'reveal' || setOf(state) !== QUIZ_SET_KAHOOT || !autoAdvanceOn(state)) return null
+  const start = state.started_at ? Date.parse(state.started_at) : NaN
+  if (!Number.isFinite(start)) return null
+  return Math.max(0, Math.ceil((start + KAHOOT_REVEAL_MS - serverNowMs) / 1000))
+}
+
 // What the winning team of a Kahoot run gets: the same as a normal party round win. Round wins
 // carry no fixed amount (the admin types it in per game), so this is the smallest point there is.
 export const KAHOOT_TEAM_POINTS = 1

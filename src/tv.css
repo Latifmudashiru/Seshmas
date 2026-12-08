@@ -225,6 +225,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: calc(var(--u) * 2);
+}
+
+.tv-next-in {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tv-timer {

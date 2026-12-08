@@ -12,7 +12,7 @@ export default function Onboarding({ playerId, guestName, onDone }) {
   const [step, setStep] = useState('games')
   const game = useGame({ isAdmin: false })
   const { myTeam, loaded } = useTeams(playerId)
-  const games = game.games || []
+  const games = game.activeGames || []
 
   return (
     <div className="waiting-room-screen onboard-screen">

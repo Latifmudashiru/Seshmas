@@ -13,6 +13,7 @@ import {
   nextQuestion,
   resetQuiz,
   revealQuestion,
+  setAutoAdvance,
   startQuiz,
   submitAnswer,
   updateQuestion,
@@ -20,7 +21,10 @@ import {
 import {
   QUIZ_SET_KAHOOT,
   QUIZ_SET_SESH,
+  autoAdvanceOn,
   countedQuestionIds,
+  kahootAutoPlan,
+  kahootNextInSeconds,
   inQuizSet,
   kahootTeamWinners,
   optionCounts,
@@ -41,7 +45,9 @@ const LOCKED_MSG = 'Editing is locked while the quiz is running.'
 // exposes derived values plus stable `actions`. Players come from the caller (their rows carry
 // big base64 selfies, so we never fetch them here).
 // `watchAnswers` lets a passive viewer (the TV display) keep the answer count fresh without being an admin.
-export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = false }) {
+// `offsetMs` is the server clock minus this device's clock (useGame's serverOffsetMs): the Kahoot
+// auto-advance and its "Next question in N" countdown use the server-corrected time.
+export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = false, offsetMs = 0, clockReady = true }) {
   const [state, setState] = useState(null)
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState([])
@@ -295,6 +301,12 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
       next: () => exec(() => nextQuestion(supabase, stateRef.current, byId()), refreshState),
       end: () => exec(() => endQuiz(supabase, stateRef.current, byId()), refreshState),
       reset: () => exec(() => resetQuiz(supabase, stateRef.current, byId()), refreshState),
+      // pause / resume the Kahoot auto-advance (not through exec: it never moves the quiz)
+      setAutoAdvance: async (on) => {
+        const res = await setAutoAdvance(supabase, on)
+        await loadState()
+        return res
+      },
 
       async answer(choice, msTaken) {
         const st = stateRef.current
@@ -348,6 +360,9 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
     questionsById,
     quizSet,
     isKahoot,
+    autoAdvance: autoAdvanceOn(state),
+    offsetMs,
+    clockReady,
     quizTitle,
     selectedSet,
     setSelectedSet,
@@ -379,7 +394,8 @@ export function useQuiz({ playerId, players, teams, isAdmin, watchAnswers = fals
 // the awarding is idempotent. Fires at most once per run + question (retries only after a failure).
 export function useQuizAutoReveal(quiz, isAdmin) {
   const { status, runId, questionNumber, currentQuestion, answeredCount, totalPlayers, actions, state } = quiz
-  const active = !!isAdmin && status === 'question'
+  // Kahoot reveals through useKahootAutoRun (server clock, can be paused); this one is the Sesh Quiz's
+  const active = !!isAdmin && status === 'question' && !quiz.isKahoot
   const clock = useQuestionClock(runId, state?.current_question_id || null, currentQuestion?.time_limit_s, active)
   const everyoneAnswered = totalPlayers > 0 && answeredCount >= totalPlayers
   const due = active && (clock.expired || everyoneAnswered)
@@ -402,4 +418,69 @@ export function useQuizAutoReveal(quiz, isAdmin) {
     }, attempts === 0 ? 700 : 3000)
     return () => clearTimeout(t)
   }, [due, key, attempts, actions])
+}
+
+// The Kahoot driver. Runs on every admin phone and on the TV (`drives`), never on guest phones. For a
+// Kahoot run it reveals the question when its time is up or everyone has answered, then, a few
+// seconds into the reveal, moves to the next question (or finishes after the last one, which awards
+// the Kahoot team point). All deadlines are server time (the quiz_state.started_at written with the
+// server clock + this device's measured offset). Several drivers at once is safe: reveal/next are
+// compare-and-set on quiz_state.version, so exactly one of them moves the quiz and the rest just
+// refetch. Admin buttons stay as overrides, and an admin can pause the whole thing
+// (quiz_state.auto_advance = false). Does nothing for the Sesh Quiz, which stays manual.
+export function useKahootAutoRun(quiz, drives) {
+  const { state, status, isKahoot, currentQuestion, answeredCount, totalPlayers, offsetMs, clockReady, actions, runId, questionNumber } = quiz
+  const on = !!drives && clockReady && isKahoot && (status === 'question' || status === 'reveal') && autoAdvanceOn(state)
+  const key = `${runId}:${questionNumber}:${status}`
+
+  // when this device first saw the phase (server time): stands in for a missing started_at
+  const seen = useRef({ key: null, at: 0 })
+  const [attempt, setAttempt] = useState({ key: null, n: 0 })
+  const attempts = attempt.key === key ? attempt.n : 0
+  const startedAt = state?.started_at || null
+  const limit = currentQuestion?.time_limit_s
+
+  useEffect(() => {
+    if (!on || attempts >= 6) return undefined
+    const nowMs = () => Date.now() + offsetMs
+    if (seen.current.key !== key) seen.current = { key, at: nowMs() }
+    const plan = kahootAutoPlan({
+      state: { ...state, started_at: startedAt },
+      question: limit ? { time_limit_s: limit } : null,
+      answered: answeredCount,
+      total: totalPlayers,
+      serverNowMs: nowMs(),
+      fallbackStartMs: seen.current.at,
+    })
+    if (!plan) return undefined
+    const t = setTimeout(
+      async () => {
+        const res = plan.step === 'reveal' ? await actions.reveal() : await actions.next()
+        // an error, or another action in flight on this device: try again shortly. (applied: false
+        // without an error means another driver won the race: the refetch moves us on.)
+        if (res?.error || res?.skipped) setAttempt({ key, n: attempts + 1 })
+      },
+      attempts === 0 ? plan.inMs : Math.max(plan.inMs, 3000),
+    )
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, key, startedAt, limit, answeredCount, totalPlayers, offsetMs, attempts, actions])
+}
+
+// The server-corrected clock. Read from a render that the 250 ms ticker below re-runs on purpose.
+const serverClock = (offsetMs) => Date.now() + offsetMs
+
+// "Next question in N" for the reveal screen (phones and TV): whole seconds left, or null when the
+// run will not advance by itself (Sesh Quiz, paused, not a reveal). Re-renders only the caller, once
+// a second, while a Kahoot reveal is on screen.
+export function useNextQuestionCountdown(quiz) {
+  const { state, status, isKahoot, offsetMs } = quiz
+  const live = isKahoot && status === 'reveal' && autoAdvanceOn(state)
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (!live) return undefined
+    const id = setInterval(() => setTick((n) => n + 1), 250)
+    return () => clearInterval(id)
+  }, [live])
+  return live ? kahootNextInSeconds(state, serverClock(offsetMs)) : null
 }

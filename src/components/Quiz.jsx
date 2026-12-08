@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import TeamSymbol from './TeamSymbol'
 import { useQuestionClock } from '../useQuestionClock'
+import { useNextQuestionCountdown } from '../useQuiz'
 import { OPTION_LETTERS, quizPoints } from '../quizLogic'
 import Avatar from './Avatar'
 import Podium from './Podium'
@@ -50,6 +51,18 @@ function QuestionHead({ quiz, clock, showTimer }) {
   )
 }
 
+// "Next question in N..." line for a Kahoot reveal (null when the run does not advance by itself).
+function NextInLine({ quiz, className = 'quiz-status' }) {
+  const left = useNextQuestionCountdown(quiz)
+  if (left == null) return null
+  const last = quiz.runQuestionCount > 0 && quiz.questionNumber >= quiz.runQuestionCount
+  return (
+    <p className={className} role="timer" aria-live="off">
+      {last ? 'Final results' : 'Next question'} in {left}...
+    </p>
+  )
+}
+
 function HostControls({ quiz, mode, notify }) {
   const { actions, busy, questionNumber, runQuestionCount } = quiz
   const isLast = runQuestionCount > 0 && questionNumber >= runQuestionCount
@@ -67,8 +80,17 @@ function HostControls({ quiz, mode, notify }) {
     if (window.confirm(text)) run(actions.end)
   }
 
+  async function toggleAuto() {
+    const res = await actions.setAutoAdvance(!quiz.autoAdvance)
+    if (res?.error) notify(`Couldn't change auto-advance: ${res.error}. Run PART 13 of supabase/schema.sql.`)
+  }
+
   return (
     <div className="quiz-host-controls">
+      {quiz.isKahoot && mode === 'reveal' && <NextInLine quiz={quiz} />}
+      {quiz.isKahoot && !quiz.autoAdvance && (
+        <p className="quiz-status is-locked">Auto-advance is paused. Use the buttons to move on.</p>
+      )}
       {mode === 'question' ? (
         <button type="button" className="btn-luxury-gold" onClick={() => run(actions.reveal)} disabled={busy}>
           Reveal answer
@@ -76,6 +98,11 @@ function HostControls({ quiz, mode, notify }) {
       ) : (
         <button type="button" className="btn-luxury-gold" onClick={() => run(actions.next)} disabled={busy}>
           {isLast ? 'Show final results' : 'Next question'}
+        </button>
+      )}
+      {quiz.isKahoot && (
+        <button type="button" className="btn-luxury-outline quiz-btn-block" onClick={toggleAuto} aria-pressed={!quiz.autoAdvance}>
+          {quiz.autoAdvance ? 'Pause auto-advance' : 'Resume auto-advance'}
         </button>
       )}
       <button type="button" className="link danger quiz-end-link" onClick={handleEnd} disabled={busy}>
@@ -316,7 +343,11 @@ function HostQuestion({ quiz, clock }) {
         >
           <span style={{ width: `${pct}%` }} />
         </div>
-        <p className="quiz-note">Auto-reveals when time runs out or everyone has answered.</p>
+        <p className="quiz-note">
+          {quiz.isKahoot && !quiz.autoAdvance
+            ? 'Auto-advance is paused: reveal with the button.'
+            : 'Auto-reveals when time runs out or everyone has answered.'}
+        </p>
       </div>
     </>
   )
@@ -448,9 +479,14 @@ function RevealPhase({ quiz, isAdmin, onOpenProfile, notify }) {
       {isAdmin ? (
         <HostControls quiz={quiz} mode="reveal" notify={notify} />
       ) : (
-        <p className="quiz-status" aria-live="polite">
-          Waiting for the next question...
-        </p>
+        <>
+          <NextInLine quiz={quiz} />
+          {(!quiz.isKahoot || !quiz.autoAdvance) && (
+            <p className="quiz-status" aria-live="polite">
+              Waiting for the next question...
+            </p>
+          )}
+        </>
       )}
     </>
   )

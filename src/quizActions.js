@@ -4,6 +4,7 @@
 // Transitions use compare-and-set on quiz_state.version, so two hosts pressing the same button
 // can't both move the quiz: the loser gets `applied: false` and the UI refreshes via realtime.
 import { uuid } from './uuid.js'
+import { fetchServerNow } from './gameActions.js'
 import {
   awardKey,
   awardNote,
@@ -63,6 +64,12 @@ export async function fetchAnswers(client, runId) {
 
 // ---------- transitions ----------
 
+// "Now" as an ISO string on the SERVER clock (device clock if the server one is unavailable).
+// quiz_state.started_at is the moment the current question opened, then the moment its reveal
+// happened. Writing it with server time lets every phone and the TV, whose own clocks differ,
+// work out the same deadlines (the Kahoot auto-advance relies on it).
+const serverNowIso = async (client) => new Date((await fetchServerNow(client)) ?? Date.now()).toISOString()
+
 // Compare-and-set: only succeeds if nobody changed quiz_state since `state` was read.
 async function cas(client, state, patch) {
   if (!state || typeof state.version !== 'number') return { error: 'Quiz is not ready yet.', applied: false }
@@ -95,7 +102,7 @@ export async function startQuiz(client, state, questions, quizSet = QUIZ_SET_SES
       question_ids: ids,
       question_number: 1,
       current_question_id: ids[0],
-      started_at: new Date().toISOString(),
+      started_at: await serverNowIso(client),
     }
     // Only write quiz_set when it matters, so a Sesh Quiz still starts if PART 12 has not been run yet.
     if (set !== QUIZ_SET_SESH || setOf(state) !== QUIZ_SET_SESH) patch.quiz_set = set
@@ -226,7 +233,7 @@ export async function revealQuestion(client, state, questionsById) {
     if (!state) return { error: null, applied: false, awarded: 0 }
     let applied = false
     if (state.status === 'question') {
-      const res = await cas(client, state, { status: 'reveal' })
+      const res = await cas(client, state, { status: 'reveal', started_at: await serverNowIso(client) })
       if (res.error) return { error: res.error, applied: false, awarded: 0 }
       applied = res.applied
     }
@@ -253,13 +260,14 @@ export async function nextQuestion(client, state, questionsById) {
     let nextIdx = state.question_number
     while (nextIdx < ids.length && !exists(ids[nextIdx])) nextIdx++
     const isLast = nextIdx >= ids.length
+    const openedAt = isLast ? null : await serverNowIso(client)
     const res = isLast
       ? await cas(client, state, { status: 'finished', started_at: null })
       : await cas(client, state, {
           status: 'question',
           question_number: nextIdx + 1,
           current_question_id: ids[nextIdx],
-          started_at: new Date().toISOString(),
+          started_at: openedAt,
         })
     const settled = isLast ? await settle(res, client, questionsById) : res
     return { error: settled.error, applied: settled.applied, finished: isLast && settled.applied }
@@ -314,6 +322,17 @@ export async function resetQuiz(client, state, questionsById) {
     })
   } catch (e) {
     return { error: msg(e), applied: false }
+  }
+}
+
+// Pause or resume the Kahoot auto-advance (the automatic reveal and next question). A plain write
+// that never moves the quiz, so it bumps no version. Needs quiz_state.auto_advance (PART 13).
+export async function setAutoAdvance(client, on) {
+  try {
+    const { error } = await client.from('quiz_state').update({ auto_advance: !!on }).eq('id', QUIZ_STATE_ID)
+    return { error: msg(error) }
+  } catch (e) {
+    return { error: msg(e) }
   }
 }
 

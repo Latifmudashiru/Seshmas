@@ -51,7 +51,14 @@ Admins can promote or demote other guests from **Admin -> Guests**. Admins get a
   has fewer; the admin can change the number) with `crypto.getRandomValues` and shows them on every phone and the TV.
   Everyone on the team can be drawn: guests who ticked "I don't drink" at sign-up take a shot of vinegar instead of
   drinking, and are tagged "Vinegar shot" everywhere (the others "Drink"). Re-draw and "Back to lobby" are there too.
-  You can also add, edit, hide, reorder and delete games.
+  You can also add, edit, switch off/on, reorder and delete games. A switched-off game is hidden from guests, the TV,
+  the Next game card and the auto-start (Edit -> uncheck Active). Tonight's line-up (PART 13 /
+  `supabase/part13_games.sql`): Head, Shoulders, Knees, Toes, Cup; Beer Pong; Kahoot; Balloon Cup Blow-Off; Cup
+  Tic-Tac-Toe; Uno; Don't Touch the Colour; Musical Cups. The older games are switched off, not deleted.
+- **Kahoot runs itself**: for the Kahoot quiz the answer is revealed when the timer ends or everyone has answered, then
+  after about 7 seconds it moves on to the next question (and finishes after the last one, which awards the team point).
+  Phones and the TV show "Next question in N". Any open admin phone or TV tab drives it (compare-and-set, so they never
+  double-advance); the admin buttons still work, and "Pause auto-advance" stops it (needs PART 13). The Sesh Quiz stays manual.
 - **Scores**: team totals, the individual quiz leaderboard, round history, manual +/- points for a team, reset (clears team and individual points). Only the Sesh Quiz awards individual points; every other game scores teams only.
 - **Teams**: create, edit and delete teams (name, a preset color, optional tagline), shuffle everyone across the teams that exist, add late arrivals, move a guest to any team (or none) by hand. There are no built-in teams.
 - **Guests**: promote/demote admins, remove a guest.

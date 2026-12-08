@@ -258,8 +258,9 @@ export function useGame({ isAdmin, autoRun = false }) {
     return () => clearInterval(id)
   }, [drives, expired, actions])
 
-  // Every game is shown (no hide/show any more); the admin's list order is the running order.
-  const activeGames = games
+  // Games an admin has switched off (active = false) are left out everywhere: the Next game card,
+  // guests, the TV and the auto-start. The admin's list order is the running order.
+  const activeGames = useMemo(() => games.filter((g) => g.active !== false), [games])
 
   // The one game guests get to see: the first active game (catalogue order) not played yet and
   // not the one running right now. Admins still see the whole list.
@@ -303,6 +304,7 @@ export function useGame({ isAdmin, autoRun = false }) {
     remainingMs,
     secondsLeft,
     serverOffsetMs: offsetMs,
+    clockReady,
     busy,
     lastError,
     actions,

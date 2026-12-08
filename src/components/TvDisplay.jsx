@@ -10,7 +10,7 @@ import { PENALTY_LABEL, penaltyOf } from '../gameLogic'
 import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
 import { useGame } from '../useGame'
-import { useQuiz } from '../useQuiz'
+import { useKahootAutoRun, useNextQuestionCountdown, useQuiz } from '../useQuiz'
 import { useScores } from '../useScores'
 import { useQuestionClock } from '../useQuestionClock'
 import Avatar from './Avatar'
@@ -311,8 +311,10 @@ function QuestionScreen({ quiz }) {
   )
 }
 
-// Kahoot-style: the answer first, then the leaderboard (top 5, streaks, drops, stinkers).
+// Kahoot-style: the answer first, then the leaderboard (top 5, streaks, drops, stinkers). While the
+// Kahoot auto-advance is running the reveal only lasts a few seconds, so the answer is shown briefly.
 const ANSWER_HOLD_MS = 5000
+const ANSWER_HOLD_AUTO_MS = 2500
 // Finale: star players first, then the team totals (the result that counts).
 const STARS_HOLD_MS = 10000
 
@@ -383,6 +385,7 @@ function QuizLeaderboard({ quiz, teams }) {
         <span className="tv-pill is-soft">
           {last ? 'Final question done' : `After question ${questionNumber} of ${runQuestionCount || '?'}`}
         </span>
+        <NextIn quiz={quiz} />
       </div>
       <div className={`qb ${showMoments ? '' : 'is-solo'}`}>
         <ol className="qb-top">
@@ -458,6 +461,18 @@ function QuizLeaderboard({ quiz, teams }) {
   )
 }
 
+// "Next question in N" while a Kahoot run is about to move on by itself (nothing when it won't).
+function NextIn({ quiz }) {
+  const left = useNextQuestionCountdown(quiz)
+  if (left == null) return null
+  const last = quiz.runQuestionCount > 0 && quiz.questionNumber >= quiz.runQuestionCount
+  return (
+    <span className="tv-pill tv-next-in" role="timer" aria-label={`${last ? 'Final results' : 'Next question'} in ${left} seconds`}>
+      {last ? 'Final results' : 'Next question'} in {left}
+    </span>
+  )
+}
+
 function AnswerReveal({ quiz }) {
   const { currentQuestion: q, questionNumber, runQuestionCount, currentOptionCounts } = quiz
   return (
@@ -467,6 +482,7 @@ function AnswerReveal({ quiz }) {
           Question {questionNumber} of {runQuestionCount || '?'}
         </span>
         <span className="tv-pill is-soft">Answer revealed</span>
+        <NextIn quiz={quiz} />
       </div>
       <h1 className="tv-prompt tv-prompt-sm">{q.prompt}</h1>
       <div className="tv-options tv-options-reveal">
@@ -489,7 +505,7 @@ function AnswerReveal({ quiz }) {
 }
 
 function RevealScreen({ quiz, teams }) {
-  const showBoard = useAfter(ANSWER_HOLD_MS)
+  const showBoard = useAfter(quiz.isKahoot && quiz.autoAdvance ? ANSWER_HOLD_AUTO_MS : ANSWER_HOLD_MS)
   if (!quiz.currentQuestion) return <Notice text="This question is no longer available." />
   const board = showBoard && quiz.insights.leaders.length > 0
   return (
@@ -867,7 +883,17 @@ export default function TvDisplay() {
   const { players, live } = usePlayers()
   const teamsState = useTeams(null)
   const game = useGame({ isAdmin: false, autoRun: true })
-  const quiz = useQuiz({ playerId: null, players, teams: teamsState.teams, isAdmin: false, watchAnswers: true })
+  const quiz = useQuiz({
+    playerId: null,
+    players,
+    teams: teamsState.teams,
+    isAdmin: false,
+    watchAnswers: true,
+    offsetMs: game.serverOffsetMs,
+    clockReady: game.clockReady,
+  })
+  // the TV also drives the Kahoot auto-advance (compare-and-set: safe next to the admin phones)
+  useKahootAutoRun(quiz, true)
   const scoreRows = useScores()
   const size = useViewport()
   const quizBoard = useMemo(() => rankScores(scoreRows, players), [scoreRows, players])

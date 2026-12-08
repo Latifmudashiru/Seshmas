@@ -84,6 +84,14 @@ function GameForm({ initial, onSave, onCancel, submitLabel }) {
           </select>
         </label>
       )}
+      <label className="admin-check">
+        <input
+          type="checkbox"
+          checked={draft.active !== false}
+          onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
+        />
+        <span>Active: guests, the TV and the Next game card can use it</span>
+      </label>
       {error && (
         <div className="join-error-banner" role="alert">
           {error}
@@ -124,7 +132,7 @@ function GameRow({ g, i, editing, played, upNext, running, onEdit, onDelete, onD
   return (
     <Reorder.Item
       value={g.id}
-      className="admin-game-item admin-game-draggable"
+      className={`admin-game-item admin-game-draggable ${g.active === false ? 'is-off' : ''}`}
       dragListener={false}
       dragControls={controls}
       onDragEnd={onDragEnd}
@@ -154,6 +162,7 @@ function GameRow({ g, i, editing, played, upNext, running, onEdit, onDelete, onD
               </strong>
               <span className="admin-sub">
                 {kindLabel(g)}
+                {g.active === false && ' · switched off'}
                 {played && ' · played'}
                 {upNext && ' · up next'}
               </span>
@@ -238,7 +247,7 @@ function GamesEditor({ game, notify }) {
         <h2 className="dash-section-title">Game list</h2>
         <span className="section-caption-tag">{games.length} games</span>
       </div>
-      <p className="host-note">This is the running order. Drag the handle to reorder. Guests only see the next game that hasn&apos;t been played yet.</p>
+      <p className="host-note">This is the running order. Drag the handle to reorder. Guests only see the next game that hasn&apos;t been played yet. A switched-off game is hidden everywhere; open Edit to switch it back on.</p>
 
       {games.length === 0 && <p className="host-note">No games yet. Add the first one below.</p>}
       <Reorder.Group axis="y" values={order} onReorder={setOrder} className="admin-game-list">
@@ -256,7 +265,7 @@ function GamesEditor({ game, notify }) {
             onDragEnd={saveOrder}
           >
             <GameForm
-              initial={{ title: g.title, description: g.description || '', kind: g.kind, quiz_set: g.quiz_set || 'sesh', active: true }}
+              initial={{ title: g.title, description: g.description || '', kind: g.kind, quiz_set: g.quiz_set || 'sesh', active: g.active !== false }}
               onSave={(draft) => save(g.id, draft)}
               onCancel={() => setEditingId(null)}
               submitLabel="Save game"

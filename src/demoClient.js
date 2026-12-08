@@ -29,15 +29,25 @@ const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz']
 // admin side can be tried offline. Real deployments set players.is_admin in the database instead.
 const DEMO_ADMIN_NAME = 'latif'
 
-// The party games seeded on first load (same list as the schema's PART 5 and PART 12).
+// The games seeded on first load: the owner's list in running order (same as the schema's PART 13),
+// then the older games, switched off (active = false) but kept so history still points at them.
 const KAHOOT_GAME = { title: 'Kahoot', description: 'General knowledge — every player for themselves', kind: 'quiz', quiz_set: 'kahoot' }
 const SEED_GAMES = [
-  { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz', quiz_set: 'sesh' },
+  { title: 'Head, Shoulders, Knees, Toes, Cup', description: 'Sing, touch, then grab the cup before anyone else.', kind: 'party' },
+  { title: 'Beer Pong', description: 'Sink the ball in their cups before they sink yours.', kind: 'party' },
   KAHOOT_GAME,
+  { title: 'Balloon Cup Blow-Off', description: 'Let the balloon fly and knock that cup off the table!', kind: 'party' },
+  { title: 'Cup Tic-Tac-Toe', description: 'Three cups in a row wins. Outsmart the other team.', kind: 'party' },
+  { title: 'Uno', description: 'Match the card, dodge the Draw 4 and shout UNO!', kind: 'party' },
+  { title: "Don't Touch the Colour", description: "One colour is banned. Touch it and you're out.", kind: 'party' },
+  { title: 'Musical Cups', description: 'Dance till the music stops, then grab a cup fast!', kind: 'party' },
+]
+const RETIRED_GAMES = [
   { title: 'Beer Pong & Cup Flip', description: 'Team duel at the table', kind: 'party' },
-  { title: 'Blind Christmas Drink Tasting', description: 'Guess the Christmas mixes without looking', kind: 'party' },
-  { title: 'Dance-Off & Musical Chairs', description: 'Judged live by PGLA', kind: 'party' },
   { title: 'The SeshMas Grand Finale', description: 'Double points, double forfeits', kind: 'party' },
+  { title: 'Blind Christmas Drink Tasting', description: 'Guess the Christmas mixes without looking', kind: 'party' },
+  { title: 'Sesh Quiz', description: 'Live Christmas trivia on every phone', kind: 'quiz', quiz_set: 'sesh' },
+  { title: 'Dance-Off & Musical Chairs', description: 'Judged live by PGLA', kind: 'party' },
 ]
 
 const newGameState = (nowIso) => ({
@@ -153,6 +163,43 @@ function purgeLegacySeed() {
   )
 }
 
+// Old demo storage gets the owner's games list once, like PART 13 does for the database: the new
+// games are added, the list is put in order (Kahoot keeps its row and id) and the older games are
+// switched off but kept. It is skipped when the first new game already exists, so it never undoes
+// what an admin changed afterwards.
+function migrateGamesList(now) {
+  const games = load('games')
+  if (!Array.isArray(games) || games.some((g) => g.title === SEED_GAMES[0].title)) return
+  const out = games.map((g) => ({ ...g }))
+  const byTitle = (t) => out.find((g) => g.title === t)
+  SEED_GAMES.forEach((g, i) => {
+    let row = byTitle(g.title)
+    if (!row) {
+      row = {
+        id: uuid(),
+        title: g.title,
+        description: g.description,
+        kind: g.kind,
+        quiz_set: g.quiz_set ?? null,
+        created_at: new Date(now + i).toISOString(),
+      }
+      out.push(row)
+    }
+    row.position = i
+    row.active = true
+  })
+  const retired = [...RETIRED_GAMES.map((g) => g.title), 'Blind Holiday Drink Tasting']
+  retired.forEach((t) => {
+    const row = byTitle(t)
+    if (row) {
+      row.active = false
+      const at = RETIRED_GAMES.findIndex((g) => g.title === t)
+      row.position = 100 + (at < 0 ? 2 : at)
+    }
+  })
+  save('games', out)
+}
+
 // Runs on every load: makes sure tables added in later versions exist (old demo storage keeps
 // working) and backfills new columns.
 function ensureTables() {
@@ -210,12 +257,17 @@ function ensureTables() {
         current_question_id: null,
         started_at: null,
         quiz_set: 'sesh',
+        auto_advance: true,
         version: 0,
         updated_at: new Date(now).toISOString(),
       },
     ])
-  } else if (qs.some((r) => r.quiz_set === undefined)) {
-    save('quiz_state', qs.map((r) => (r.quiz_set === undefined ? { ...r, quiz_set: 'sesh' } : r)))
+  } else if (qs.some((r) => r.quiz_set === undefined || r.auto_advance === undefined)) {
+    // quiz_set and auto_advance (new columns): backfill
+    save(
+      'quiz_state',
+      qs.map((r) => ({ ...r, quiz_set: r.quiz_set === undefined ? 'sesh' : r.quiz_set, auto_advance: r.auto_advance === undefined ? true : r.auto_advance })),
+    )
   }
 
   if (load('quiz_answers') === null) save('quiz_answers', [])
@@ -230,19 +282,20 @@ function ensureTables() {
   }
 
   if (load('games') === null) {
-    save(
-      'games',
-      SEED_GAMES.map((g, i) => ({
-        id: uuid(),
-        position: i,
-        title: g.title,
-        description: g.description,
-        kind: g.kind,
-        quiz_set: g.quiz_set ?? null,
-        active: true,
-        created_at: new Date(now + i).toISOString(),
-      })),
-    )
+    const row = (g, i, active, position) => ({
+      id: uuid(),
+      position,
+      title: g.title,
+      description: g.description,
+      kind: g.kind,
+      quiz_set: g.quiz_set ?? null,
+      active,
+      created_at: new Date(now + i).toISOString(),
+    })
+    save('games', [
+      ...SEED_GAMES.map((g, i) => row(g, i, true, i)),
+      ...RETIRED_GAMES.map((g, i) => row(g, SEED_GAMES.length + i, false, 100 + i)),
+    ])
   } else {
     // games.quiz_set (new column): backfill, and add the Kahoot game right after Sesh Quiz (once)
     let games = load('games')
@@ -269,6 +322,7 @@ function ensureTables() {
     } catch {
       // ignore
     }
+    migrateGamesList(now)
   }
   const gs = load('game_state')
   if (!gs || !gs.length) save('game_state', [newGameState(new Date(now).toISOString())])
@@ -339,6 +393,7 @@ function rowDefaults(table) {
         current_question_id: null,
         started_at: null,
         quiz_set: 'sesh',
+        auto_advance: true,
         version: 0,
         updated_at: now,
       }
