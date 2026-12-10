@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import TeamSymbol from '../TeamSymbol'
 import { supabase } from '../../supabase'
 import { clearRounds, resetScores } from '../../gameActions'
+import { PENALTY_LABEL, penaltyOf } from '../../gameLogic'
 import { useRounds } from '../../useRounds'
 import { useScores } from '../../useScores'
 import { QUIZ_TITLE, rankScores } from '../../quizLogic'
@@ -141,7 +142,7 @@ export default function AdminScores({ teamsState, players, notify }) {
             const picked = (r.picked_player_ids || [])
               .map((id) => playersById.get(id))
               .filter(Boolean)
-              .map((p) => p.name)
+              .map((p) => `${p.name} (${PENALTY_LABEL[penaltyOf(p)]})`)
             return (
               <li key={r.id} className="admin-round">
                 <div className="admin-round-head">
@@ -159,7 +160,6 @@ export default function AdminScores({ teamsState, players, notify }) {
                       {r.pick_count > 0 && ` · ${r.pick_count} drawn`}
                     </p>
                     {picked.length > 0 && <p className="admin-round-picked">Drawn: {picked.join(', ')}</p>}
-                    {loser && picked.length === 0 && <p className="admin-round-picked">No drinkers on {loser.name}</p>}
                   </>
                 ) : (
                   <p className="admin-sub">In progress</p>

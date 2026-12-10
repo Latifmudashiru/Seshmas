@@ -5,7 +5,7 @@
 // Transitions use compare-and-set on game_state.version (same pattern as quiz_state), so two
 // admins pressing the same button can't both move the round: the loser gets `applied: false`.
 import { uuid } from './uuid.js'
-import { DEFAULT_DRAW, clampCountdown, drawDrinkerIds } from './gameLogic.js'
+import { DEFAULT_DRAW, clampCountdown, drawMemberIds } from './gameLogic.js'
 
 export const GAME_STATE_ID = 1
 
@@ -156,10 +156,10 @@ export async function advanceToLive(client, state) {
 }
 
 // live -> results (first draw) or a re-draw while on results. Picks `pickCount` (default 2)
-// distinct random members of the losing team with crypto.getRandomValues, and saves everything on
-// game_rounds. Only members who drink can be drawn (players.no_drink is never picked), so at most
-// as many as the team has drinkers; with no drinker nobody is drawn (picked is empty and the round
-// still ends). The winner's team points are written once, on the first draw (a winner is optional).
+// distinct random members of the losing team with crypto.getRandomValues (everyone if the team is
+// smaller), and saves everything on game_rounds. Every member can be drawn, including guests who
+// don't drink (they take a lemon shot instead, see penaltyOf). The winner's team points are
+// written once, on the first draw (a winner is optional).
 export async function drawRound(client, state, opts, rand) {
   try {
     if (!state || (state.status !== 'live' && state.status !== 'results') || !state.round_id) {
@@ -169,15 +169,15 @@ export async function drawRound(client, state, opts, rand) {
     if (!loserTeamId) return { error: 'Choose the losing team.', applied: false }
     if (winnerTeamId && winnerTeamId === loserTeamId) return { error: 'Winner and loser must be different teams.', applied: false }
     const n = Math.floor(Number(pickCount))
-    if (!Number.isFinite(n) || n < 0) return { error: 'Pick a number of players to draw.', applied: false }
+    if (!Number.isFinite(n) || n < 1) return { error: 'Pick at least 1 player.', applied: false }
 
-    // read the team fresh so a late joiner, a move or a changed "I don't drink" since the screen loaded is counted
-    const mem = await client.from('players').select('id,no_drink').eq('team_id', loserTeamId)
+    // read the team fresh so a late joiner or a move since the screen loaded is counted
+    const mem = await client.from('players').select('id').eq('team_id', loserTeamId)
     if (mem.error) return { error: msg(mem.error), applied: false }
     const members = mem.data || []
     if (!members.length) return { error: 'The losing team has no players.', applied: false }
 
-    const picked = drawDrinkerIds(members, n, rand)
+    const picked = drawMemberIds(members, n, rand)
     const first = state.status === 'live'
     const patch = first
       ? {

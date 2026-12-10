@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { IconFlame, IconHorse, IconSkull, IconTrendDown } from './Icons'
+import { IconFlame, IconHorse, IconLemon, IconSkull, IconTrendDown } from './Icons'
 import TeamSymbol from './TeamSymbol'
 import { AnimatePresence, motion } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
@@ -9,6 +9,7 @@ import { OPTION_LETTERS, QUIZ_TITLE, rankScores } from '../quizLogic'
 import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
 import { useGame } from '../useGame'
+import { PENALTY_LABEL, penaltyOf } from '../gameLogic'
 import { useKahootAutoRun, useNextQuestionCountdown, useQuiz } from '../useQuiz'
 import { useScores } from '../useScores'
 import { useQuestionClock } from '../useQuestionClock'
@@ -239,9 +240,7 @@ function Results({ game, players, teams, size }) {
           {loser.name}
         </h1>
       </motion.div>
-      {picked.length === 0 ? (
-        <p className="tv-label tv-label-gold">No drinkers on {loser.name}</p>
-      ) : (
+      {picked.length > 0 && (
         <p className="tv-label tv-label-gold">
           {picked.length === 1 ? 'Drawn to take the forfeit' : `${picked.length} drawn to take the forfeit`}
         </p>
@@ -257,7 +256,10 @@ function Results({ game, players, teams, size }) {
           >
             <Avatar player={p} size={avatar} />
             <strong>{p.name}</strong>
-            <span className="tv-picked-tag is-drink">Drink</span>
+            <span className={`tv-picked-tag is-${penaltyOf(p)}`}>
+              {penaltyOf(p) === 'lemon' && <IconLemon size="1em" />}
+              {PENALTY_LABEL[penaltyOf(p)]}
+            </span>
           </motion.li>
         ))}
       </ul>

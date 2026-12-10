@@ -60,6 +60,16 @@ export const IconShot = make(
   </>,
 )
 
+// A lemon with a leaf: what a drawn guest who doesn't drink takes a shot of instead.
+export const IconLemon = make(
+  <>
+    <path d="M4.5 13c0-4 3.4-7.2 7.5-7.2s7.5 3.2 7.5 7.2-3.4 6.2-7.5 6.2S4.5 17 4.5 13z" />
+    <path d="M4.5 13H2.8M19.5 13h1.7" />
+    <path d="M12 5.8c0-1.6 1-2.6 3.2-3 0 1.7-1 2.8-3.2 3z" />
+    <path d="M8.5 11.2c.8-1.2 1.9-1.8 3.2-2" />
+  </>,
+)
+
 export const IconChat = make(
   <path d="M20.5 11.5c0 4.1-3.6 7-8.5 7-1 0-1.9-.1-2.8-.3L4.5 20l1.2-3.7C4.3 15.1 3.5 13.4 3.5 11.5c0-4.1 3.6-7 8.5-7s8.5 2.9 8.5 7z" />,
 )

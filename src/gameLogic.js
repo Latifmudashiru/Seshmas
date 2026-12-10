@@ -36,29 +36,30 @@ export function pickRandom(ids, n, randInt = secureInt) {
   return pool.slice(0, count)
 }
 
-// Round-end draw: when a round ends, this many members of the losing team are drawn to drink. Only
-// guests who drink can be drawn: anyone who ticked "I don't drink" at sign-up (players.no_drink) is
-// never in the pool. So at most the number of drinkers on the team is drawn, and if there are none
-// nobody is drawn.
+// Round-end draw: when a round ends, this many members of the losing team are drawn (everyone if
+// the team is smaller). Every member can be drawn. Someone who ticked "I don't drink" at sign-up
+// (players.no_drink) takes a lemon shot instead of drinking.
 export const DEFAULT_DRAW = 2
 
-// Members of a team who can be drawn (everyone who has not ticked "I don't drink").
-export const eligibleDrinkers = (members) => (members || []).filter((m) => m && !m.no_drink)
+// How many are drawn by default, given the team size: 2, or fewer if the team is smaller.
+export const defaultDrawCount = (memberCount) => Math.max(0, Math.min(DEFAULT_DRAW, Math.floor(Number(memberCount)) || 0))
 
-// How many are drawn by default, given how many drinkers the team has: 2, or fewer if the team has fewer.
-export const defaultDrawCount = (eligibleCount) => Math.max(0, Math.min(DEFAULT_DRAW, Math.floor(Number(eligibleCount)) || 0))
-
-// Keeps an admin-chosen count between 1 and the number of drinkers (0 when there are none).
-export const clampDrawCount = (n, eligibleCount) => {
-  const max = Math.max(0, Math.floor(Number(eligibleCount)) || 0)
+// Keeps an admin-chosen count between 1 and the team size (0 for an empty team).
+export const clampDrawCount = (n, memberCount) => {
+  const max = Math.max(0, Math.floor(Number(memberCount)) || 0)
   const v = Math.floor(Number(n))
   return Math.min(max, Math.max(max > 0 ? 1 : 0, Number.isFinite(v) ? v : DEFAULT_DRAW))
 }
 
-// The ids drawn from a losing team: `count` distinct random picks (capped at how many are
-// eligible) out of the members who drink. Never someone with no_drink. `rand` is for tests.
-export function drawDrinkerIds(members, count, rand) {
-  const pool = eligibleDrinkers(members).map((m) => m.id)
+// What a drawn player has to do: 'lemon' (a lemon shot) for guests who don't drink, otherwise 'drink'.
+export const penaltyOf = (player) => (player?.no_drink ? 'lemon' : 'drink')
+
+export const PENALTY_LABEL = { drink: 'Drink', lemon: 'Lemon shot' }
+
+// The ids drawn from a losing team: `count` distinct random picks (capped at the team size) out of
+// all its members, no_drink guests included. `rand` is for tests.
+export function drawMemberIds(members, count, rand) {
+  const pool = (members || []).filter(Boolean).map((m) => m.id)
   return pickRandom(pool, Math.min(Math.max(0, Math.floor(Number(count)) || 0), pool.length), rand)
 }
 

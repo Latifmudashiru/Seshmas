@@ -7,10 +7,12 @@ import {
   DEFAULT_DRAW,
   clampCountdown,
   clampDrawCount,
+  PENALTY_LABEL,
   defaultDrawCount,
-  eligibleDrinkers,
+  penaltyOf,
 } from '../../gameLogic'
 import Avatar from '../Avatar'
+import { IconLemon } from '../Icons'
 import { preGamePhase, useNextGameClock } from '../../useNextGameClock'
 import { QUIZ_TITLE, quizStatusLine } from '../../quizLogic'
 
@@ -432,7 +434,7 @@ function NextTime({ game, notify }) {
 
 // ---------- live: end the round and draw ----------
 
-// Stepper for how many of the losing team get drawn. `value` is clamped to 1..max by the caller
+// (max is the size of the losing team).
 // (only guests who drink count towards max).
 function DrawCount({ value, max, onChange }) {
   return (
@@ -448,18 +450,13 @@ function DrawCount({ value, max, onChange }) {
   )
 }
 
-// Guests on this team who ticked "I don't drink" are never drawn. Says so, and says when that
-// leaves nobody to draw.
-function DrinkerNote({ team }) {
-  const members = team?.members || []
-  const sober = members.filter((m) => m.no_drink)
-  const drinkers = members.length - sober.length
-  if (!team || (!sober.length && drinkers > 0)) return null
+// Guests on this team who ticked "I don't drink": if drawn they take a lemon shot instead.
+function LemonNote({ team }) {
+  const sober = (team?.members || []).filter((m) => m.no_drink)
+  if (!sober.length) return null
   return (
     <p className="host-note">
-      {drinkers === 0 && <strong>No drinkers on {team.name}: nobody will be drawn. </strong>}
-      {sober.length > 0 &&
-        `${sober.map((m) => m.name).join(', ')} ${sober.length === 1 ? 'does not drink' : 'do not drink'} and can't be drawn.`}
+      <IconLemon size={14} style={{ verticalAlign: '-2px' }} /> {sober.map((m) => m.name).join(', ')} {sober.length === 1 ? "doesn't" : "don't"} drink: if drawn, they take a lemon shot instead.
     </p>
   )
 }
@@ -470,11 +467,11 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
   const [loserId, setLoserId] = useState(null)
   const [winnerId, setWinnerId] = useState('') // '' = no winner
   const [points, setPoints] = useState('')
-  const [count, setCount] = useState(null) // null = the default (2, or every drinker on a smaller team)
+  const [count, setCount] = useState(null) // null = the default (2, or the whole team if it is smaller)
 
   const loser = teams.find((t) => t.id === loserId) || null
   const winner = teams.find((t) => t.id === winnerId) || null
-  const maxN = eligibleDrinkers(loser?.members).length // only guests who drink can be drawn
+  const maxN = (loser?.members || []).length // everyone on the team can be drawn
   const n = clampDrawCount(count ?? defaultDrawCount(maxN), maxN)
 
   function pickLoser(id) {
@@ -518,7 +515,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
         {teams.length === 0 && <p className="host-note">There are no teams yet. Create some in the Teams section.</p>}
 
         <div className="er-step">
-          <span className="er-label">Which team lost? {DEFAULT_DRAW} of their drinkers are drawn</span>
+          <span className="er-label">Which team lost? {DEFAULT_DRAW} of their members are drawn</span>
           <div className="er-teams">
             {teams.map((t) => (
               <button
@@ -545,7 +542,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
                 <DrawCount value={n} max={maxN} onChange={(v) => setCount(clampDrawCount(v, maxN))} />
               </div>
             )}
-            <DrinkerNote team={loser} />
+            <LemonNote team={loser} />
           </div>
         )}
 
@@ -600,7 +597,7 @@ function EndRound({ game, quiz, teamsState, notify, onOpenQuiz, onLobby }) {
         )}
 
         <button type="button" className="btn-luxury-gold er-go" onClick={end} disabled={busy || !loser}>
-          {busy ? 'Drawing...' : loser ? (n > 0 ? `End round · draw ${n} from ${loser.name}` : `End round · no drinkers on ${loser.name}`) : 'Tap the losing team'}
+          {busy ? 'Drawing...' : loser ? `End round · draw ${n} from ${loser.name}` : 'Tap the losing team'}
         </button>
         <button type="button" className="link danger" onClick={onLobby} disabled={busy}>
           Cancel round and go back to the lobby
@@ -619,7 +616,7 @@ function Results({ game, teamsState, players, notify, onLobby }) {
   const winner = teams.find((t) => t.id === round?.winner_team_id) || null
   const picked = (round?.picked_player_ids || []).map((id) => players.find((p) => p.id === id)).filter(Boolean)
   const [count, setCount] = useState(null)
-  const maxN = eligibleDrinkers(loser?.members).length // only guests who drink can be drawn
+  const maxN = (loser?.members || []).length // everyone on the team can be drawn
   const n = clampDrawCount(count ?? (round?.pick_count || defaultDrawCount(maxN)), maxN)
 
   async function redraw() {
@@ -651,18 +648,16 @@ function Results({ game, teamsState, players, notify, onLobby }) {
       ) : (
         <p className="host-note">Waiting for the round to load...</p>
       )}
-      {loser && picked.length === 0 && (
-        <p className="host-note">
-          <strong>No drinkers on {loser.name}.</strong> Nobody was drawn.
-        </p>
-      )}
       {picked.length > 0 && (
         <ul className="host-person-list">
           {picked.map((p) => (
             <li key={p.id} className="host-person-row is-static">
               <Avatar player={p} size={34} />
               <span className="host-person-name">{p.name}</span>
-              <span className="host-penalty is-drink">Drink</span>
+              <span className={`host-penalty is-${penaltyOf(p)}`}>
+                {penaltyOf(p) === 'lemon' && <IconLemon size={12} />}
+                {PENALTY_LABEL[penaltyOf(p)]}
+              </span>
             </li>
           ))}
         </ul>

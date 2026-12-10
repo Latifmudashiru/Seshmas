@@ -47,11 +47,10 @@ Admins can promote or demote other guests from **Admin -> Guests**. Admins get a
 
 - **Games**: pick a game and a countdown (3-60 s) to start a round. Every guest phone locks to a synced countdown,
   then a "Game on" screen (or Kahoot Sesh for the quiz game, which starts by itself). To end the round choose the
-  losing team (plus an optional winner and points). The app draws 2 random members of the losing team who drink
-  (fewer if it has fewer drinkers; the admin can change the number, up to the number of drinkers) with
-  `crypto.getRandomValues` and shows them on every phone and the TV. Guests who ticked "I don't drink" at sign-up are
-  never drawn; if nobody on the losing team drinks, nobody is drawn and the admin screen, phones and TV say "No
-  drinkers on <team>". Re-draw and "Back to lobby" are there too.
+  losing team (plus an optional winner and points). The app draws 2 random members of the losing team (everyone if it
+  has fewer; the admin can change the number, up to the team size) with `crypto.getRandomValues` and shows them on
+  every phone and the TV. Everyone on the team can be drawn: guests who ticked "I don't drink" at sign-up take a
+  lemon shot instead of drinking, and are tagged "Lemon shot" everywhere (the others "Drink"). Re-draw and "Back to lobby" are there too.
   You can also add, edit, switch off/on, reorder and delete games. A switched-off game is hidden from guests, the TV,
   the Next game card and the auto-start (Edit -> uncheck Active). Tonight's line-up (PART 13 /
   `supabase/part13_games.sql`): Head, Shoulders, Knees, Toes, Cup; Beer Pong; Kahoot Sesh; Balloon Cup Blow-Off; Cup

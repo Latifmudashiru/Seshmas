@@ -220,6 +220,12 @@
   background: linear-gradient(135deg, var(--gold-highlight, #f4d58a), var(--gold));
 }
 
+.host-penalty.is-lemon {
+  color: #fff3a0;
+  background: rgba(250, 225, 60, 0.16);
+  border: 1px solid rgba(250, 225, 60, 0.7);
+}
+
 .host-person-name {
   flex: 1;
   min-width: 0;
