@@ -10,9 +10,12 @@ import './admin.css'
 import './quiz.css'
 import './tv.css'
 import App from './App.jsx'
+import LockPreview from './components/LockPreview.jsx'
+
+const preview = new URLSearchParams(window.location.search).has('preview')
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    {preview ? <LockPreview /> : <App />}
   </StrictMode>,
 )

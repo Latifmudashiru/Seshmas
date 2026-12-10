@@ -1553,3 +1553,35 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+/* /?preview scenario switcher (sits above the game lock) */
+.lock-preview-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10000;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(10, 8, 6, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.lock-preview-bar button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+.lock-preview-bar button.is-on {
+  background: var(--gold, #d4af37);
+  border-color: transparent;
+  color: #111;
+  font-weight: 700;
+}
