@@ -1308,3 +1308,12 @@
   width: min(100%, calc(var(--u) * 100));
   text-align: left;
 }
+
+/* Wi-Fi password under the party code (letters must stay exact: no letter-spacing tricks, no uppercase) */
+.tv-join-panel .tv-wifi strong {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: calc(var(--u) * 2.6);
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--text-primary);
+}

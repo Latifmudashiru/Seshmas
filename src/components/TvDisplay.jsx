@@ -30,6 +30,7 @@ import TvAwards from './TvAwards'
 
 const OPTION_COLORS = ['#E63946', '#3B82F6', '#DDA83A', '#2ED573']
 const IDLE_HIDE_MS = 3000
+const WIFI_PASSWORD = '9tPwxn1q2@'
 
 function useViewport() {
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
@@ -797,6 +798,10 @@ function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
         <div className="tv-code">
           <span className="tv-label">PARTY CODE</span>
           <strong>{partyCode}</strong>
+        </div>
+        <div className="tv-code tv-wifi">
+          <span className="tv-label">WIFI PASSWORD</span>
+          <strong>{WIFI_PASSWORD}</strong>
         </div>
         <p className="tv-guests">
           <strong>{guestCount}</strong> {guestCount === 1 ? 'guest' : 'guests'} in the house
