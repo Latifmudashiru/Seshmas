@@ -988,3 +988,91 @@
     transition: none;
   }
 }
+
+/* ---------- live pie chart (TV) ---------- */
+.tv-awards-pie {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  width: 100%;
+  max-width: calc(var(--u) * 86);
+  margin: 0 auto;
+}
+.tv-awards-pie-chart {
+  position: relative;
+  width: min(100%, calc(var(--u) * 34));
+  aspect-ratio: 1;
+  justify-self: center;
+}
+.tv-awards-pie-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 calc(var(--u) * 0.6) calc(var(--u) * 2) rgba(0, 0, 0, 0.45));
+}
+.tv-awards-pie-center {
+  position: absolute;
+  inset: 32%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  background: rgba(10, 5, 6, 0.88);
+  color: #fff8f0;
+}
+.tv-awards-pie-center strong {
+  font-family: 'Cinzel Decorative', 'Cinzel', serif;
+  font-size: calc(var(--u) * 4.2);
+  line-height: 1;
+}
+.tv-awards-pie-center span {
+  font-size: calc(var(--u) * 1.1);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.tv-awards-pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: calc(var(--u) * 1.1);
+}
+.tv-awards-pie-row {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 1.4) auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: calc(var(--u) * 1.1);
+  padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2);
+  border-radius: calc(var(--u) * 1.2);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: calc(var(--u) * 1.6);
+  color: #fff8f0;
+}
+.tv-awards-pie-row:not(:has(.avatar)) {
+  grid-template-columns: calc(var(--u) * 1.4) minmax(0, 1fr) auto auto;
+}
+.tv-awards-pie-row.is-first {
+  background: rgba(221, 168, 58, 0.16);
+  box-shadow: inset 0 0 0 2px rgba(221, 168, 58, 0.55);
+}
+.tv-awards-pie-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-awards-pie-swatch {
+  width: calc(var(--u) * 1.4);
+  height: calc(var(--u) * 1.4);
+  border-radius: 50%;
+}
+.tv-awards-pie-pct {
+  font-weight: 800;
+  font-size: calc(var(--u) * 2);
+}
+.tv-awards-pie-n {
+  opacity: 0.7;
+  font-size: calc(var(--u) * 1.2);
+  white-space: nowrap;
+}

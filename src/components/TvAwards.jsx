@@ -17,7 +17,6 @@ import {
 // { w, h } of the window (TvDisplay's useViewport). Shown while the awards are open: the admin taps
 // through the slides and everything moves live as guests vote.
 
-const BAR_ROWS = 5
 const EASE = [0.16, 1, 0.3, 1]
 
 // the same unit tv.css calls --u (1% of the width on 16:9), in pixels, for the avatar sizes
@@ -25,68 +24,6 @@ function unitOf(size) {
   const w = Number(size?.w) || 1920
   const h = Number(size?.h) || 1080
   return Math.min(w / 100, h * 0.017778)
-}
-
-// rows: [{ id, name, player, value }] best first
-function BarsView({ rows, u, noun, empty, total }) {
-  const top = withRanks(rows.slice(0, BAR_ROWS), (r) => r.value)
-  const max = Math.max(1, ...top.map((r) => r.value))
-  const avatar = Math.round(u * 3.6)
-  if (rows.length === 0) {
-    return (
-      <div className="tv-awards-wait">
-        <i className="status-dot-pulse" aria-hidden="true" />
-        <p>{empty}</p>
-      </div>
-    )
-  }
-  return (
-    <>
-      <ul className="tv-awards-bars">
-        <AnimatePresence mode="popLayout">
-          {top.map((r) => (
-            <motion.li
-              key={r.id}
-              layout="position"
-              className={`tv-awards-bar ${r.rank === 1 ? 'is-first' : ''}`}
-              initial={{ opacity: 0, x: -50 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 50 }}
-              transition={{ duration: 0.45, ease: EASE, layout: { type: 'spring', stiffness: 240, damping: 30 } }}
-            >
-              <span className="tv-awards-rank">{r.rank}</span>
-              <Avatar player={r.player} size={avatar} />
-              <div className="tv-awards-bar-main">
-                <div className="tv-awards-bar-head">
-                  <strong>{r.name}</strong>
-                  <motion.span
-                    key={r.value}
-                    className="tv-awards-bar-value"
-                    initial={{ scale: 1.35 }}
-                    animate={{ scale: 1 }}
-                    transition={{ duration: 0.35, ease: EASE }}
-                  >
-                    {r.value}
-                  </motion.span>
-                </div>
-                <div className="tv-awards-bar-track">
-                  <motion.span
-                    className="tv-awards-bar-fill"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.max(2, (r.value / max) * 100)}%` }}
-                    transition={{ duration: 0.8, ease: EASE }}
-                  />
-                </div>
-              </div>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
-      <p className="tv-awards-total">
-        {total} {total === 1 ? noun.one : noun.many} so far
-      </p>
-    </>
-  )
 }
 
 function PodiumView({ rows, points, empty }) {
@@ -121,53 +58,6 @@ function PodiumView({ rows, points, empty }) {
     >
       <Podium entries={entries} showValues className={`tv-awards-podium ${points ? 'is-points' : 'is-votes'}`} />
     </motion.div>
-  )
-}
-
-function RatingView({ stats }) {
-  const { average, count, histogram } = stats
-  if (average == null) {
-    return (
-      <div className="tv-awards-wait">
-        <i className="status-dot-pulse" aria-hidden="true" />
-        <p>Waiting for the first ratings...</p>
-      </div>
-    )
-  }
-  const peak = Math.max(1, ...histogram)
-  return (
-    <div className="tv-awards-rating">
-      <div className="tv-awards-score" aria-label={`Average ${average.toFixed(1)} out of 10`}>
-        <motion.strong
-          key={average.toFixed(1)}
-          initial={{ scale: 1.12, opacity: 0.6 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.4, ease: EASE }}
-        >
-          {average.toFixed(1)}
-        </motion.strong>
-        <span>/ 10</span>
-      </div>
-      <p className="tv-awards-total">
-        {count} {count === 1 ? 'rating' : 'ratings'} so far
-      </p>
-      <div className="tv-awards-histo" aria-hidden="true">
-        {histogram.map((n, i) => (
-          <div className="tv-awards-histo-col" key={i}>
-            <span className="tv-awards-histo-n">{n || ''}</span>
-            <div className="tv-awards-histo-track">
-              <motion.span
-                className="tv-awards-histo-fill"
-                initial={{ height: 0 }}
-                animate={{ height: n ? `${Math.max(4, (n / peak) * 100)}%` : 0 }}
-                transition={{ duration: 0.7, ease: EASE }}
-              />
-            </div>
-            <span className="tv-awards-histo-label">{i + 1}</span>
-          </div>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -217,6 +107,94 @@ function YesView({ yes, u }) {
   )
 }
 
+// ---------- live pie chart ----------
+// A full pie drawn as one fat-stroked circle per slice (stroke-dasharray), so slices can animate
+// smoothly as votes arrive or change. Top PIE_SLICES rows get their own slice, the rest are "Others".
+const PIE_SLICES = 6
+const PIE_COLORS = ['#E5484D', '#DDA83A', '#30A46C', '#3E8EF7', '#A855F7', '#F97316', '#6B7280']
+const PIE_R = 25
+const PIE_C = 2 * Math.PI * PIE_R
+
+function pieSlices(rows) {
+  const sorted = rows.filter((r) => r.value > 0)
+  const top = sorted.slice(0, PIE_SLICES)
+  const rest = sorted.slice(PIE_SLICES).reduce((sum, r) => sum + r.value, 0)
+  const items = top.map((r, i) => ({ ...r, color: PIE_COLORS[i] }))
+  if (rest > 0) items.push({ id: '__others', name: 'Others', player: null, value: rest, color: PIE_COLORS[6] })
+  const total = items.reduce((sum, r) => sum + r.value, 0)
+  let start = 0
+  return {
+    total,
+    items: items.map((r) => {
+      const len = total ? (r.value / total) * PIE_C : 0
+      const slice = { ...r, len, start, pct: total ? Math.round((r.value / total) * 100) : 0 }
+      start += len
+      return slice
+    }),
+  }
+}
+
+function PieView({ rows, u, noun, empty, center }) {
+  const { total, items } = pieSlices(rows)
+  if (total === 0) {
+    return (
+      <div className="tv-awards-wait">
+        <i className="status-dot-pulse" aria-hidden="true" />
+        <p>{empty}</p>
+      </div>
+    )
+  }
+  const avatar = Math.round(u * 3.2)
+  return (
+    <div className="tv-awards-pie">
+      <div className="tv-awards-pie-chart">
+        <svg viewBox="0 0 100 100" role="img" aria-label="Live results pie chart">
+          <g transform="rotate(-90 50 50)">
+            {items.map((s) => (
+              <motion.circle
+                key={s.id}
+                cx="50"
+                cy="50"
+                r={PIE_R}
+                fill="none"
+                stroke={s.color}
+                strokeWidth={PIE_R * 2}
+                initial={false}
+                animate={{ strokeDasharray: `${s.len} ${PIE_C - s.len}`, strokeDashoffset: -s.start }}
+                transition={{ duration: 0.8, ease: EASE }}
+              />
+            ))}
+          </g>
+        </svg>
+        {center && <div className="tv-awards-pie-center">{center}</div>}
+      </div>
+      <ul className="tv-awards-pie-legend">
+        <AnimatePresence mode="popLayout">
+          {items.map((s, i) => (
+            <motion.li
+              key={s.id}
+              layout="position"
+              className={`tv-awards-pie-row ${i === 0 ? 'is-first' : ''}`}
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 40 }}
+              transition={{ duration: 0.45, ease: EASE, layout: { type: 'spring', stiffness: 240, damping: 30 } }}
+            >
+              <span className="tv-awards-pie-swatch" style={{ background: s.color }} />
+              {s.player ? <Avatar player={s.player} size={avatar} /> : null}
+              <strong>{s.name}</strong>
+              <span className="tv-awards-pie-pct">{s.pct}%</span>
+              <span className="tv-awards-pie-n">
+                {s.value} {s.value === 1 ? noun.one : noun.many}
+              </span>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+    </div>
+  )
+}
+
 function Message({ title, text }) {
   return (
     <div className="tv-center tv-awards-msg">
@@ -255,20 +233,30 @@ export default function TvAwards({ awards, players, size }) {
 
   const rows = def.type === 'auto' ? questRowsTotals : guestRows
   const isQuest = def.type === 'auto'
-  const total = rows.reduce((sum, r) => sum + r.value, 0)
   const showPodium = def.hasPodium && step === 'podium'
 
   let body
-  if (def.type === 'rating') body = <RatingView stats={stats} />
+  if (def.type === 'rating') {
+    const ratingRows = (stats?.histogram || []).map((n, i) => ({ id: `r${i + 1}`, name: `${i + 1} / 10`, player: null, value: n }))
+      .sort((a, b) => b.value - a.value)
+    body = (
+      <PieView
+        rows={ratingRows}
+        u={u}
+        noun={{ one: 'rating', many: 'ratings' }}
+        empty="Waiting for the first ratings..."
+        center={stats?.average != null ? <><strong>{stats.average.toFixed(1)}</strong><span>average</span></> : null}
+      />
+    )
+  }
   else if (def.type === 'yes') body = <YesView yes={yes} u={u} />
   else if (showPodium) {
     body = <PodiumView rows={rows} points={isQuest} empty={isQuest ? 'No quest points yet' : 'No votes yet'} />
   } else {
     body = (
-      <BarsView
+      <PieView
         rows={rows}
         u={u}
-        total={total}
         noun={isQuest ? { one: 'quest point', many: 'quest points' } : { one: 'vote', many: 'votes' }}
         empty={isQuest ? 'No quest points yet' : 'Waiting for the first votes...'}
       />
