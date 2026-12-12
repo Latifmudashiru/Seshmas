@@ -225,7 +225,6 @@ function RoundOver({ game, players, teams, playerId, loser, winner, picked, draw
         </section>
       )}
 
-      <p className="gl-hint">Look at the TV screen!</p>
     </div>
   )
 }
@@ -254,7 +253,7 @@ function Results({ game, players, teams, playerId }) {
   return <RoundOver game={game} players={players} teams={teams} playerId={playerId} loser={loser} winner={winner} picked={picked} drawKey={drawKey} />
 }
 
-export default function GameLock({ game, quiz, players, teams, playerId }) {
+export default function GameLock({ game, quiz, players, teams, playerId, onClose }) {
   const { status } = game
   const quizLive = status === 'live' && game.kind === 'quiz' && quiz.available
 
@@ -267,7 +266,14 @@ export default function GameLock({ game, quiz, players, teams, playerId }) {
   return (
     <div className="game-lock" role="dialog" aria-modal="true" aria-label="Game in progress">
       {!quizLive && <LockBrand />}
-      <div className={`game-lock-body ${quizLive ? 'is-quiz' : ''}`}>{body}</div>
+      <div className={`game-lock-body ${quizLive ? 'is-quiz' : ''}`}>
+        {body}
+        {onClose && (
+          <button type="button" className="btn-luxury-gold gl-close" onClick={onClose}>
+            Got it
+          </button>
+        )}
+      </div>
     </div>
   )
 }

@@ -26,9 +26,9 @@ export const AWARD_SLIDES = [
     type: 'guest',
     title: q.text,
     short: q.short,
-    hasPodium: true,
+    hasPodium: false,
   })),
-  { key: 'questmaster', type: 'auto', title: 'Quest Master: most quest points', short: 'Quest Master', hasPodium: true },
+  { key: 'questmaster', type: 'auto', title: 'Quest Master: most quest points', short: 'Quest Master', hasPodium: false },
   { key: 'rating', type: 'rating', title: 'Out of 10, what would you give SeshMas 2026?', short: 'Rate SeshMas', hasPodium: false },
   { key: 'again', type: 'yes', title: 'Would you come again?', short: 'Come again', hasPodium: false },
 ]

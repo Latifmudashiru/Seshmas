@@ -276,7 +276,10 @@ function NextUp({ game, notify }) {
   const { activeGames, nextGame, playedIds = [], actions, busy } = game
   const played = new Set(playedIds)
   const currentId = game.status !== 'idle' ? game.state?.game_id : null
-  const choices = activeGames.filter((g) => !played.has(g.id) && g.id !== currentId)
+  // every active game stays tappable (a played one can be replayed); unplayed ones first
+  const choices = activeGames
+    .filter((g) => g.id !== currentId)
+    .sort((a, b) => Number(played.has(a.id)) - Number(played.has(b.id)))
   const [saving, setSaving] = useState(null)
   const [secs, setSecs] = useState(String(game.countdownS))
   const upNext = choices.find((g) => g.id === nextGame?.id) || null
@@ -325,7 +328,7 @@ function NextUp({ game, notify }) {
               >
                 <strong>
                   {g.title}
-                  {nextGame?.id === g.id ? ' · UP NEXT' : saving === g.id ? ' · saving...' : ''}
+                  {nextGame?.id === g.id ? ' · UP NEXT' : saving === g.id ? ' · saving...' : played.has(g.id) ? ' · played' : ''}
                 </strong>
                 <span>{g.description || kindLabel(g)}</span>
               </button>

@@ -44,6 +44,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     return TABS.some((t) => t.id === tab) ? { tab, stack: [] } : ROOT
   })
   const firstView = useRef(view)
+  const [closedRound, setClosedRound] = useState(null)
   const { players, live: playersLive } = usePlayers()
   const teamsState = useTeams(playerId)
   const { isAdmin } = useAdmin(playerId)
@@ -132,7 +133,8 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   const openAdmin = () => push({ type: 'admin' })
 
   // Last 5 seconds before the scheduled next game: guests count down, then "Look at the TV".
-  const preIdle = game.available && game.status === 'idle' && !isAdmin && !!game.nextGame
+  // Only Kahoot Sesh (a quiz game) locks phones; party games leave the app usable.
+  const preIdle = game.available && game.status === 'idle' && !isAdmin && game.nextGame?.kind === 'quiz'
   const preLeft = useNextGameClock(game.nextGameAt, game.serverOffsetMs, preIdle)
   const prePhase = preIdle ? preGamePhase(preLeft) : null
   // "You're on Team X" when an admin puts this guest into a team, on every screen
@@ -146,8 +148,8 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     )
   }
 
-  // Guests are locked to the game screen for the whole round (countdown, live, results).
-  if (game.available && game.status !== 'idle' && !isAdmin) {
+  // Guests are locked to the game screen for the whole round, but only for Kahoot Sesh.
+  if (game.available && game.status !== 'idle' && !isAdmin && game.kind === 'quiz') {
     return (
       <div className="shell">
         {teamToast}
@@ -157,6 +159,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   }
 
   const adminBanner = isAdmin && game.available && game.status !== 'idle'
+  // Party games: the round result (who drinks) pops up as a card the guest can close.
+  const roundKey = game.state?.round_id || null
+  const showRoundCard =
+    !isAdmin && game.available && game.status === 'results' && game.kind !== 'quiz' && !!roundKey && closedRound !== roundKey
   const showAwardsBanner = awards.available && awards.isOpen
 
   return (
@@ -279,6 +285,17 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
       />
 
       <AwardsHost awards={awards} players={players} playerId={playerId} autoOpen={!isAdmin} />
+
+      {showRoundCard && (
+        <GameLock
+          game={game}
+          quiz={quiz}
+          players={players}
+          teams={teamsState.teams}
+          playerId={playerId}
+          onClose={() => setClosedRound(roundKey)}
+        />
+      )}
 
       {top && (
         <div className="overlay" key={`${top.type}-${top.id}-${stack.length}`}>

@@ -22,7 +22,6 @@ import { useAwards } from '../useAwards'
 import { useQuestDriver } from '../useQuestDriver'
 import TvGallery from './TvGallery'
 import TvAwards from './TvAwards'
-import LobbyPhotos from './LobbyPhotos'
 
 // Big-screen display for a laptop plugged into a TV, opened at /?tv.
 // It is a PASSIVE viewer: no login, no tab bar, read-only. It follows game_state and quiz_state
@@ -762,7 +761,7 @@ function useTvCountdown(atIso, offsetMs) {
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(s).padStart(2, '0')}`
 }
 
-function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size, photos }) {
+function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
   const partyCode = DEMO_MODE ? MOCK_PARTY_CODE : PARTY_CODE
   const url = window.location.origin + window.location.pathname
   const shown = url.replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -788,7 +787,6 @@ function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size, photos }) {
             <p className="tv-muted">Games will be announced soon</p>
           )}
         </div>
-        <LobbyPhotos photos={photos} />
       </div>
       <aside className="tv-join tv-join-panel">
         <span className="tv-label tv-label-gold">SCAN TO JOIN</span>
@@ -935,7 +933,6 @@ export default function TvDisplay() {
         nextGameAt={game.nextGameAt}
         offsetMs={game.serverOffsetMs}
         size={size}
-        photos={gallery.photos}
       />
     )
 
