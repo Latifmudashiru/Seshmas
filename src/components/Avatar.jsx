@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 // Deterministic solid avatar: the player id hashes to one colour from a small palette, the name gives the initials.
 function hash(str) {
   let h = 2166136261
@@ -25,7 +27,9 @@ function colour(id = '') {
 
 export default function Avatar({ player, size = 44, className = '' }) {
   const name = player?.name || ''
-  const photo = player?.photo || player?.avatar_url
+  // avatar_url is a link to the stored selfie; `photo` is the old base64 copy some rows still carry
+  const [failed, setFailed] = useState([])
+  const photo = [player?.avatar_url, player?.photo].find((u) => u && !failed.includes(u)) || null
 
   if (photo) {
     return (
@@ -51,6 +55,9 @@ export default function Avatar({ player, size = 44, className = '' }) {
         <img
           src={photo}
           alt={name}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed((f) => (f.includes(photo) ? f : [...f, photo]))}
           style={{
             width: '100%',
             height: '100%',

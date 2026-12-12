@@ -4,10 +4,11 @@ import { QRCodeSVG } from 'qrcode.react'
 import { usePlayers } from '../usePlayers'
 import Avatar from './Avatar'
 import PhotoDrive from './PhotoDrive'
-import { IconLogout, IconEdit, IconInstagram, IconExternal } from './Icons'
+import { IconLogout, IconEdit, IconInstagram, IconExternal, IconCamera } from './Icons'
 import { supabase } from '../supabase'
 import { normalizeHandle } from '../socials'
 import { loadMe } from '../session'
+import { compressImage, blobToDataUrl, uploadSelfie, SELFIE_LIMITS } from '../media'
 
 export default function MyQR({ playerId, onLeave, teamsState }) {
   const { players } = usePlayers()
@@ -24,6 +25,9 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [saveError, setSaveError] = useState('')
+  // profile photo: 'idle' | 'uploading' | 'done' | 'error'; newAvatar shows the new picture straight away
+  const [photo, setPhoto] = useState({ status: 'idle', error: '' })
+  const [newAvatar, setNewAvatar] = useState(null)
 
   // Re-sync the form when the saved name / instagram change. Compare primitive values, not `me`:
   // usePlayers builds fresh row objects on every render, so an effect keyed on [me] reset the
@@ -58,6 +62,43 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
     setTimeout(() => setSaveSuccess(false), 2500)
   }
 
+  // Change photo: shrink the picked picture, store it as the guest's selfie file and save its link.
+  // If storage is unavailable the small picture itself is kept instead, so the photo still changes.
+  async function handlePhotoPick(e) {
+    const input = e.target
+    const file = input.files?.[0]
+    input.value = '' // the same file can be chosen again
+    if (!file) return
+
+    setPhoto({ status: 'uploading', error: '' })
+    const { blob, error: pickErr } = await compressImage(file, SELFIE_LIMITS)
+    if (pickErr) {
+      setPhoto({ status: 'error', error: pickErr })
+      return
+    }
+    const dataUrl = await blobToDataUrl(blob)
+    if (!dataUrl) {
+      setPhoto({ status: 'error', error: 'That photo could not be read. Please try another one.' })
+      return
+    }
+
+    let avatar = dataUrl
+    try {
+      const up = await uploadSelfie(supabase, playerId, blob, { alreadyCompressed: true })
+      if (!up.error && up.url) avatar = up.url
+    } catch {
+      // keep the data URL
+    }
+
+    const { error } = await supabase.from('players').update({ avatar_url: avatar }).eq('id', playerId)
+    if (error) {
+      setPhoto({ status: 'error', error: error.message || 'Could not save your photo. Try again.' })
+      return
+    }
+    setNewAvatar(avatar)
+    setPhoto({ status: 'done', error: '' })
+  }
+
   const cleanIg = (me?.instagram || form.instagram || '').replace(/^@+/, '').trim()
   const igUrl = cleanIg ? `https://www.instagram.com/${cleanIg}/?hl=en` : null
   const qrTarget = igUrl || `${window.location.origin}/?p=${playerId}`
@@ -76,6 +117,7 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
               // opening (or cancelling) always shows the saved values, never a blank or stale form
               setForm({ name: meName, instagram: meInstagram })
               setSaveError('')
+              setPhoto({ status: 'idle', error: '' })
               setIsEditing(!isEditing)
             }}
           >
@@ -167,7 +209,7 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
           <div>
             <span className="vip-pass-label">ROLE</span>
             <div className="vip-role-avatar">
-              <Avatar player={me} size={56} />
+              <Avatar player={newAvatar ? { ...me, avatar_url: newAvatar } : me} size={56} />
             </div>
             <span className="vip-pass-val text-gold">
               Member
@@ -206,6 +248,42 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
             >
               UPDATE YOUR PASS
             </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
+            <Avatar player={newAvatar ? { ...me, avatar_url: newAvatar } : me} size={64} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+              <label
+                className="btn-luxury-outline"
+                style={{
+                  position: 'relative',
+                  minHeight: 44,
+                  alignSelf: 'flex-start',
+                  opacity: photo.status === 'uploading' ? 0.6 : 1,
+                  pointerEvents: photo.status === 'uploading' ? 'none' : undefined,
+                }}
+              >
+                <IconCamera size={14} />
+                <span>{photo.status === 'uploading' ? 'Uploading...' : 'Change photo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoPick}
+                  disabled={photo.status === 'uploading'}
+                  style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden', pointerEvents: 'none' }}
+                />
+              </label>
+              {photo.status === 'done' && (
+                <span role="status" style={{ fontSize: 13, color: 'var(--gold-light)' }}>
+                  Photo updated
+                </span>
+              )}
+              {photo.status === 'error' && (
+                <span role="alert" style={{ fontSize: 13, color: '#FFA5B2', lineHeight: 1.35 }}>
+                  {photo.error}
+                </span>
+              )}
+            </div>
           </div>
 
           <div style={{ marginBottom: 16 }}>

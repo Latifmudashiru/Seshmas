@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
+import { fetchPlayers } from './playerColumns'
 
 const readsKey = (me) => `seshmas_read_${me}`
 
@@ -31,7 +32,7 @@ export function useInbox(me) {
   // Two plain eq() queries (sent + received) instead of an or() filter, so the demo client needs nothing fancy.
   const live = useLive(['messages', 'players'], async () => {
     const [p, sent, recv] = await Promise.all([
-      supabase.from('players').select('*'),
+      fetchPlayers(supabase),
       supabase.from('messages').select('*').eq('sender_id', me),
       supabase.from('messages').select('*').eq('recipient_id', me),
     ])

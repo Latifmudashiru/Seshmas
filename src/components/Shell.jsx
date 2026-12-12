@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useInbox } from '../useInbox'
 import { usePlayers } from '../usePlayers'
 import { useTeams } from '../useTeams'
 import { useAdmin } from '../useAdmin'
@@ -39,8 +38,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     return TABS.some((t) => t.id === tab) ? { tab, stack: [] } : ROOT
   })
   const firstView = useRef(view)
-  const inbox = useInbox(playerId)
-  const { players } = usePlayers()
+  const { players, live: playersLive } = usePlayers()
   const teamsState = useTeams(playerId)
   const { isAdmin } = useAdmin(playerId)
   const game = useGame({ isAdmin })
@@ -176,7 +174,7 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
                 <i className="live-dot" /> {players.length} {players.length === 1 ? 'GUEST' : 'GUESTS'}
               </span>
             ) : (
-              <LiveDot live={inbox.live} />
+              <LiveDot live={playersLive} />
             )}
           </div>
         </div>

@@ -5,6 +5,7 @@ import { normalizeHandle } from '../socials'
 import { MOCK_PARTY_CODE } from '../mockData'
 import { supabase, PARTY_CODE, DEMO_MODE } from '../supabase'
 import { IconInstagram, IconCamera, IconCheck, IconBack } from './Icons'
+import { compressImage, blobToDataUrl, uploadSelfie, SELFIE_LIMITS } from '../media'
 
 // Gold sparkle burst: little stars fly out from the centre once when mounted.
 const BURST = Array.from({ length: 14 }, (_, i) => {
@@ -211,6 +212,7 @@ export default function JoinFlow({ onJoined }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const fileInputRef = useRef(null)
+  const captureSeq = useRef(0)
   const partyCode = DEMO_MODE ? MOCK_PARTY_CODE : PARTY_CODE
 
   const fillDemoCode = () => {
@@ -270,49 +272,30 @@ export default function JoinFlow({ onJoined }) {
     setIsSubmitting(false)
   }
 
-  // Handle Selfie capture and downscaling to lightweight Base64
-  const handlePhotoCapture = (e) => {
+  // Handle Selfie capture: shrink it to a small JPEG. The draft and the preview keep it as a data
+  // URL; the picture itself goes to storage when the guest taps Join (see handleProfileSubmit).
+  const handlePhotoCapture = async (e) => {
     setSelfieError('')
-    const file = e.target.files?.[0]
+    const input = e.target
+    const file = input.files?.[0]
+    // let the same file be chosen again after a failed attempt
+    input.value = ''
     if (!file) return
 
-    if (!file.type.startsWith('image/')) {
-      setSelfieError('Please select or capture a valid image.')
+    const seq = ++captureSeq.current
+    const { blob, error: pickErr } = await compressImage(file, SELFIE_LIMITS)
+    if (seq !== captureSeq.current) return
+    if (pickErr) {
+      setSelfieError(pickErr) // the previous selfie (if any) stays
       return
     }
-
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const img = new Image()
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const maxDim = 400
-        let w = img.width
-        let h = img.height
-
-        if (w > h) {
-          if (w > maxDim) {
-            h = Math.round((h * maxDim) / w)
-            w = maxDim
-          }
-        } else {
-          if (h > maxDim) {
-            w = Math.round((w * maxDim) / h)
-            h = maxDim
-          }
-        }
-
-        canvas.width = w
-        canvas.height = h
-        const ctx = canvas.getContext('2d')
-        ctx.drawImage(img, 0, 0, w, h)
-
-        const compressed = canvas.toDataURL('image/jpeg', 0.8)
-        setSelfie(compressed)
-      }
-      img.src = event.target.result
+    const dataUrl = await blobToDataUrl(blob)
+    if (seq !== captureSeq.current) return
+    if (!dataUrl) {
+      setSelfieError('That photo could not be read. Please try another one.')
+      return
     }
-    reader.readAsDataURL(file)
+    setSelfie(dataUrl)
   }
 
   // Handle final submission (Step 2)
@@ -349,22 +332,37 @@ export default function JoinFlow({ onJoined }) {
       }
 
       const cleanInstagram = normalizeHandle(instagram) || null
+      // The row goes in first, without the picture: the picture is stored as a file and the row
+      // only keeps its link (never the base64 itself).
       const { data, error: err } = await supabase
         .from('players')
         .insert({
           name: trimmedName,
           instagram: cleanInstagram,
           no_drink: noDrink,
-          avatar_url: selfie,
-          photo: selfie,
         })
-        .select()
+        .select('id,name')
         .single()
 
       if (err) {
         setError(err.message)
         setIsSubmitting(false)
         return
+      }
+
+      // A storage problem (SQL not run yet, offline, a policy error, a slow upload) must never
+      // stop the join: then the small 400px picture itself is kept in avatar_url instead.
+      let avatar = selfie
+      try {
+        const up = await uploadSelfie(supabase, data.id, selfie, { timeoutMs: 10000 })
+        if (!up.error && up.url) avatar = up.url
+      } catch {
+        // keep the data URL
+      }
+      try {
+        await supabase.from('players').update({ avatar_url: avatar }).eq('id', data.id)
+      } catch {
+        // the guest is in; the avatar can be changed later from My QR
       }
 
       onJoined(data.id, trimmedName, { isNew: true })

@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
+import { fetchPlayers } from './playerColumns'
 import { shuffleTeams as runShuffleTeams, assignUnassigned as runAssignUnassigned, orderTeams } from './teamShuffle'
 import { TEAM_SYMBOLS, symbolColor } from './teamActions'
 
@@ -31,7 +32,7 @@ export function useTeams(playerId) {
   const refetch = useCallback(async () => {
     const [tRes, pRes, tsRes] = await Promise.all([
       supabase.from('teams').select('*'),
-      supabase.from('players').select('*'),
+      fetchPlayers(supabase),
       supabase.from('team_scores').select('team_id, points'),
     ])
 

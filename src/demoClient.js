@@ -22,7 +22,7 @@ const TABLES = [
 ]
 const QUIZ_STATUSES = ['idle', 'question', 'reveal', 'finished']
 const GAME_STATUSES = ['idle', 'countdown', 'live', 'results']
-const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz']
+const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz', 'gallery']
 
 // Demo-mode admin: whoever signs up with this username (case-insensitive) becomes an admin, so the
 // admin side can be tried offline. Real deployments set players.is_admin in the database instead.
@@ -109,7 +109,120 @@ function storageKeys(store) {
   return keys
 }
 
+// ---- fake file storage (supabase.storage) ----
+// Every stored object is one data URL, all kept in a single localStorage entry. Photos are big, so a
+// full or blocked localStorage must never fail an upload: the objects then live in memory for this
+// session (storeCache is the working copy; `unsaved` marks that localStorage is behind it).
+const STORAGE_KEY = 'seshmas_demo_storage'
+let storeCache = null // { '<bucket>/<path>': dataUrl }
+let unsaved = false
+
+function loadStore() {
+  if (storeCache) return storeCache
+  let obj = null
+  try {
+    obj = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+  } catch {
+    obj = null
+  }
+  storeCache = obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {}
+  return storeCache
+}
+
+function saveStore() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(storeCache || {}))
+    unsaved = false
+  } catch {
+    unsaved = true // quota / blocked storage: keep it in memory
+  }
+}
+
+// another tab wrote the storage entry: re-read it next time (unless this tab holds newer, unsaved objects)
+try {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY && !unsaved) storeCache = null
+  })
+} catch {
+  // not in a browser
+}
+
+function blobToDataUrlDemo(blob) {
+  return new Promise((resolve) => {
+    try {
+      const reader = new FileReader()
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+      reader.onerror = () => resolve('')
+      reader.readAsDataURL(blob)
+    } catch {
+      resolve('')
+    }
+  })
+}
+
+const storageKey = (bucket, path) => `${bucket}/${String(path || '').replace(/^\/+/, '')}`
+
+function storageBucket(bucket) {
+  return {
+    // same shape as supabase-js: { data: { path }, error }
+    async upload(path, body, opts = {}) {
+      const key = storageKey(bucket, path)
+      if (key === `${bucket}/`) return { data: null, error: { message: 'Invalid path', statusCode: '400' } }
+      const store = loadStore()
+      if (key in store && !opts.upsert) {
+        return { data: null, error: { message: 'The resource already exists', statusCode: '409' } }
+      }
+      let blob = body
+      if (!(typeof Blob !== 'undefined' && body instanceof Blob)) blob = new Blob([body ?? ''], { type: opts.contentType || '' })
+      else if (!body.type && opts.contentType) blob = new Blob([body], { type: opts.contentType })
+      const dataUrl = await blobToDataUrlDemo(blob)
+      if (!dataUrl) return { data: null, error: { message: 'Could not read the file', statusCode: '400' } }
+      store[key] = dataUrl
+      saveStore()
+      return { data: { path: key.slice(bucket.length + 1), id: uuid(), fullPath: key }, error: null }
+    },
+    // synchronous, like supabase-js: the stored data URL itself (empty when nothing is stored)
+    getPublicUrl(path) {
+      return { data: { publicUrl: loadStore()[storageKey(bucket, path)] || '' } }
+    },
+    async remove(paths) {
+      const store = loadStore()
+      const gone = []
+      for (const path of Array.isArray(paths) ? paths : [paths]) {
+        const key = storageKey(bucket, path)
+        if (key in store) {
+          delete store[key]
+          gone.push({ name: key.slice(bucket.length + 1), bucket_id: bucket })
+        }
+      }
+      if (gone.length) saveStore()
+      return { data: gone, error: null }
+    },
+    // the entries directly under a folder: files, and sub-folders (id null) like the real thing
+    async list(prefix = '') {
+      const base = storageKey(bucket, prefix).replace(/\/+$/, '') + '/'
+      const seen = new Map()
+      for (const key of Object.keys(loadStore())) {
+        if (!key.startsWith(base)) continue
+        const rest = key.slice(base.length)
+        const head = rest.split('/')[0]
+        if (!head || seen.has(head)) continue
+        const isFile = !rest.includes('/')
+        seen.set(head, { name: head, id: isFile ? key : null, metadata: isFile ? {} : null })
+      }
+      return { data: [...seen.values()], error: null }
+    },
+  }
+}
+
 export function resetDemo() {
+  storeCache = null
+  unsaved = false
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // ignore
+  }
   for (const t of TABLES) {
     try {
       localStorage.removeItem(PREFIX + t)
@@ -941,6 +1054,7 @@ export const demoClient = {
       ? { data: new Date().toISOString(), error: null }
       : { data: null, error: { message: 'Unknown function ' + fn } },
   channel: () => makeChannel(),
+  storage: { from: (bucket) => storageBucket(bucket) },
   removeChannel: async (ch) => {
     ch?._unsubscribe?.()
     return 'ok'

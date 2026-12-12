@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './useLive'
 import { loadSession, saveMe } from './session'
+import { fetchPlayers } from './playerColumns'
 
 // Everyone who joined, in name order. No points here: team points come from useTeams (team_scores)
 // and individual Kahoot Sesh points from useScores (scores).
@@ -14,7 +15,7 @@ export function usePlayers() {
   const [loaded, setLoaded] = useState(() => cache !== null)
 
   const live = useLive(['players'], async () => {
-    const p = await supabase.from('players').select('*')
+    const p = await fetchPlayers(supabase)
     if (p.error && cache) return // keep what we have rather than blanking the screen
     cache = [...(p.data || [])].sort((a, b) => String(a.name).localeCompare(String(b.name)))
     // remember this device's own row so it shows instantly next time
