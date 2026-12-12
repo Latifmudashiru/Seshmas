@@ -987,7 +987,7 @@
   text-shadow: none;
 }
 
-/* blinking red "on air" dot before LIVE */
+/* blinking green "on air" dot before LIVE */
 .tv-live {
   display: inline-flex;
   align-items: center;
@@ -998,8 +998,8 @@
   width: calc(var(--u) * 0.9);
   height: calc(var(--u) * 0.9);
   border-radius: 50%;
-  background: #ff2d3d;
-  box-shadow: 0 0 calc(var(--u) * 0.8) rgba(255, 45, 61, 0.85);
+  background: #2ed573;
+  box-shadow: 0 0 calc(var(--u) * 0.8) rgba(46, 213, 115, 0.85);
   animation: tvLiveBlink 1.4s ease-in-out infinite;
 }
 @keyframes tvLiveBlink {
