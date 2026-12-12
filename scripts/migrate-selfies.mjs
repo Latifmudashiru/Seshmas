@@ -158,7 +158,11 @@ if (bucketProblem) {
   console.error('Run supabase/part14_quests.sql in the Supabase SQL editor first, then run this again.')
   process.exit(1)
 }
-console.log(`Storage bucket "${BUCKET}" is ready.`)
+console.log(
+  apply
+    ? `Storage bucket "${BUCKET}" is ready (a test upload worked).`
+    : `Storage bucket "${BUCKET}" answered. A dry run cannot prove that uploads work; --apply tests a real upload first.`,
+)
 
 let players
 try {
@@ -262,8 +266,13 @@ for (const player of players) {
   }
 
   // Only touch the row if the guest has not changed their picture while this script was running.
+  // The stored picture itself must never go into the filter: a base64 data URL is tens of KB and a
+  // filter value travels in the request URL, which the server would reject. So the guard only checks
+  // what KIND of value is still there (empty / a data URL / anything that is not a link).
   let update = supabase.from('players').update({ avatar_url: `${publicUrl}?v=${Date.now()}`, photo: null }).eq('id', player.id)
-  update = row.avatar_url == null ? update.is('avatar_url', null) : update.eq('avatar_url', row.avatar_url)
+  if (row.avatar_url == null) update = update.is('avatar_url', null)
+  else if (isData(row.avatar_url)) update = update.like('avatar_url', 'data:%')
+  else update = update.not('avatar_url', 'like', 'http%')
   const { data: changed, error: updErr } = await update.select('id')
   if (updErr) {
     tally.failed++
