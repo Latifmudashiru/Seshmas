@@ -5,6 +5,7 @@ const VIEWS = [
   { id: 'lobby', label: 'Lobby', hint: 'QR code, party code and tonight\'s games.' },
   { id: 'teams', label: 'Team standings', hint: 'Team points as big bars.' },
   { id: 'quiz', label: 'Kahoot Sesh points', hint: 'Every guest\'s own Kahoot Sesh points.' },
+  { id: 'gallery', label: 'Gallery', hint: 'Slideshow of every quest photo from tonight.' },
 ]
 
 // Controls for the big-screen display (open /?tv on the laptop that is plugged into the TV).

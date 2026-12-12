@@ -1,0 +1,396 @@
+/* ============================================================
+   Admin > Quests. Every class here starts with aq-.
+   Cards, titles, notes, pick rows, fields and buttons come from the shared admin / host styles.
+   ============================================================ */
+
+.aq-lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.aq-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.aq-code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+  color: var(--gold-light);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.aq-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(200, 30, 50, 0.15);
+  border: 1px solid rgba(200, 30, 50, 0.35);
+  color: #ffa5b2;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.aq-btn {
+  min-height: 48px;
+}
+
+/* the small outline button of the shared styles is 38px tall: tap targets are 44px or more */
+.aq-refresh {
+  min-height: 44px;
+  min-width: 44px;
+  flex: none;
+}
+
+.aq-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ---------- Tonight so far ---------- */
+.aq-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aq-photos-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aq-photos-line strong {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  color: var(--gold-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.aq-photos-line span {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.aq-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.aq-bar-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-dim), var(--gold-light));
+  transition: width 0.4s ease;
+}
+
+.aq-bar-fill.is-full {
+  background: linear-gradient(90deg, var(--ember), var(--ember-bright));
+}
+
+.aq-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.aq-stat {
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.aq-stat dt {
+  order: 2;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.aq-stat dd {
+  order: 1;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.aq-stat.is-live dd {
+  color: var(--gold-light);
+}
+
+.aq-stat.is-good dd {
+  color: #7de3a8;
+}
+
+/* ---------- Phase switch ---------- */
+.aq-phase-list .admin-pick:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---------- Send a quest now ---------- */
+.aq-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.aq-select {
+  font-size: 16px;
+  min-height: 48px;
+}
+
+.aq-quest-title {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border-left: 3px solid var(--gold);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.aq-pick-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aq-pick-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.aq-pick-summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.aq-pick-summary strong {
+  color: var(--gold-light);
+}
+
+/* ---------- Catalogue ---------- */
+.aq-group-title {
+  margin: 4px 0 0;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+.aq-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aq-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 10px 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+
+.aq-row.is-off {
+  opacity: 0.6;
+}
+
+.aq-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.aq-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.aq-row-head strong {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.aq-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.aq-row-title {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.aq-row-points {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.aq-toggle {
+  flex: none;
+  width: 64px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text-tertiary);
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.aq-toggle[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: rgba(221, 168, 58, 0.2);
+  color: var(--gold-light);
+}
+
+.aq-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---------- Settings ---------- */
+.aq-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.aq-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+
+.aq-input {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.aq-pace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.aq-pace-btn {
+  min-height: 56px;
+  min-width: 0;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.aq-pace-btn strong {
+  font-family: var(--font-heading);
+  font-size: 15px;
+}
+
+.aq-pace-btn span {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.aq-pace-btn[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: rgba(221, 168, 58, 0.14);
+  box-shadow: var(--glow-gold);
+}
+
+.aq-pace-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.aq-pace-custom {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 420px) {
+  .aq-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

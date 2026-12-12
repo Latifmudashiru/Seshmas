@@ -10,7 +10,7 @@ import { normalizeHandle } from '../socials'
 import { loadMe } from '../session'
 import { compressImage, blobToDataUrl, uploadSelfie, SELFIE_LIMITS } from '../media'
 
-export default function MyQR({ playerId, onLeave, teamsState }) {
+export default function MyQR({ playerId, onLeave, teamsState, quests }) {
   const { players } = usePlayers()
   // fall back to this device's saved copy until the live list arrives, so nothing flashes empty
   const me = players.find((p) => p.id === playerId) || loadMe(playerId)
@@ -102,6 +102,11 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
   const cleanIg = (me?.instagram || form.instagram || '').replace(/^@+/, '').trim()
   const igUrl = cleanIg ? `https://www.instagram.com/${cleanIg}/?hl=en` : null
   const qrTarget = igUrl || `${window.location.origin}/?p=${playerId}`
+
+  // quest points and this guest's own quest photos (only once quests exist at the party)
+  const showQuests = !!quests?.available && (quests.phase !== 'off' || quests.assignments.length > 0)
+  const questPhotos = showQuests ? quests.photos : []
+  const questsDone = quests?.completedCount || 0
 
   return (
     <section className="screen">
@@ -337,7 +342,7 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  style={{ fontSize: '15px' }}
+                  style={{ fontSize: '16px' }}
                 />
               </div>
             </div>
@@ -347,6 +352,34 @@ export default function MyQR({ playerId, onLeave, teamsState }) {
             {saving ? 'SAVING...' : 'SAVE INSTAGRAM PASS'}
           </button>
         </form>
+      )}
+
+      {/* Quest points: for fun only, plus the guest's own quest photos */}
+      {showQuests && (
+        <div className="luxury-card quest-mine">
+          <span className="brand-presents-text quest-mine-tag">QUEST POINTS</span>
+          <div className="quest-mine-score">
+            <strong>{quests.points}</strong>
+            <span>
+              {questsDone} {questsDone === 1 ? 'quest' : 'quests'} done
+            </span>
+          </div>
+          <p className="quest-mine-note">Quest points are just for fun. Nobody checks them.</p>
+          {questPhotos.length > 0 ? (
+            <ul className="quest-mine-grid">
+              {questPhotos.map((p) => (
+                <li key={p.id}>
+                  <a href={p.url} target="_blank" rel="noopener noreferrer">
+                    <img src={p.thumb_url || p.url} alt={p.caption || 'Quest photo'} loading="lazy" />
+                    {p.caption && <span>{p.caption}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="quest-mine-empty">Your quest photos will show up here.</p>
+          )}
+        </div>
       )}
 
       {/* Tonight's photos: shared Google Drive */}

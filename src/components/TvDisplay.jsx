@@ -17,6 +17,12 @@ import Avatar from './Avatar'
 import Podium from './Podium'
 import { teamPodiumEntries } from '../podiumData'
 import { preGamePhase, useNextGameClock } from '../useNextGameClock'
+import { useGallery } from '../useGallery'
+import { useAwards } from '../useAwards'
+import { useQuestDriver } from '../useQuestDriver'
+import TvGallery from './TvGallery'
+import TvAwards from './TvAwards'
+import LobbyPhotos from './LobbyPhotos'
 
 // Big-screen display for a laptop plugged into a TV, opened at /?tv.
 // It is a PASSIVE viewer: no login, no tab bar, read-only. It follows game_state and quiz_state
@@ -38,18 +44,20 @@ function useViewport() {
 
 // Which screen to show. A running game always wins; a quiz started straight from the Quiz tab
 // (game_state still idle) is shown too; otherwise the admin's tv_view decides.
-function pickScreen(game, quiz, prePhase) {
+function pickScreen(game, quiz, prePhase, awardsOpen) {
   const gs = game.available ? game.status : 'idle'
   if (gs === 'countdown') return 'countdown'
   if (gs === 'results') return 'results'
   if (gs === 'live') return game.kind === 'quiz' && quiz.available ? 'quiz' : 'live'
   if (quiz.available && (quiz.status === 'question' || quiz.status === 'reveal')) return 'quiz'
+  if (awardsOpen) return 'awards'
   // the scheduled next game is seconds away (or due): count down, then show its name
   if (prePhase === 'count') return 'precount'
   if (prePhase === 'tv') return 'upnext'
   if (quiz.available && quiz.status === 'finished' && game.tvView === 'auto') return 'quiz'
   if (game.tvView === 'teams') return 'teams'
   if (game.tvView === 'quiz') return 'quizboard'
+  if (game.tvView === 'gallery') return 'gallery'
   return 'lobby'
 }
 
@@ -754,7 +762,7 @@ function useTvCountdown(atIso, offsetMs) {
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(s).padStart(2, '0')}`
 }
 
-function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
+function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size, photos }) {
   const partyCode = DEMO_MODE ? MOCK_PARTY_CODE : PARTY_CODE
   const url = window.location.origin + window.location.pathname
   const shown = url.replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -780,6 +788,7 @@ function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
             <p className="tv-muted">Games will be announced soon</p>
           )}
         </div>
+        <LobbyPhotos photos={photos} />
       </div>
       <aside className="tv-join tv-join-panel">
         <span className="tv-label tv-label-gold">SCAN TO JOIN</span>
@@ -865,6 +874,10 @@ export default function TvDisplay() {
   })
   // the TV also drives the quiz auto-advance (compare-and-set: safe next to the admin phones)
   useKahootAutoRun(quiz, true)
+  // the TV also runs the quest scheduler (a lease makes it safe next to admin phones)
+  useQuestDriver({ enabled: true, isTv: true, game, quiz })
+  const gallery = useGallery()
+  const awards = useAwards({ watchVotes: true })
   const scoreRows = useScores()
   const size = useViewport()
   const quizBoard = useMemo(() => rankScores(scoreRows, players), [scoreRows, players])
@@ -900,7 +913,7 @@ export default function TvDisplay() {
   const preIdle = game.available && game.status === 'idle' && !!game.nextGame
   const preLeft = useNextGameClock(game.nextGameAt, game.serverOffsetMs, preIdle)
   const prePhase = preIdle ? preGamePhase(preLeft) : null
-  const screen = pickScreen(game, quiz, prePhase)
+  const screen = pickScreen(game, quiz, prePhase, awards.available && awards.isOpen)
   const teams = teamsState.teams
 
   let body
@@ -912,6 +925,8 @@ export default function TvDisplay() {
   else if (screen === 'quiz') body = <QuizScreen quiz={quiz} teams={teamsState.teams} />
   else if (screen === 'teams') body = <TeamStandings teams={teams} />
   else if (screen === 'quizboard') body = <QuizBoard rows={quizBoard} />
+  else if (screen === 'gallery') body = <TvGallery photos={gallery.photos} players={players} size={size} />
+  else if (screen === 'awards') body = <TvAwards awards={awards} players={players} size={size} />
   else
     body = (
       <Lobby
@@ -920,6 +935,7 @@ export default function TvDisplay() {
         nextGameAt={game.nextGameAt}
         offsetMs={game.serverOffsetMs}
         size={size}
+        photos={gallery.photos}
       />
     )
 

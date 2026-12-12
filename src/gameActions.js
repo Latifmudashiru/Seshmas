@@ -126,7 +126,7 @@ export async function startCountdown(client, state, game, seconds) {
 // it bumps no version and needs no compare-and-set (it never moves the round).
 export async function setTvView(client, view) {
   try {
-    if (!['auto', 'lobby', 'teams', 'quiz'].includes(view)) return { error: 'Unknown TV view.' }
+    if (!['auto', 'lobby', 'teams', 'quiz', 'gallery'].includes(view)) return { error: 'Unknown TV view.' }
     const { error } = await client.from('game_state').update({ tv_view: view }).eq('id', GAME_STATE_ID)
     return { error: msg(error) }
   } catch (e) {

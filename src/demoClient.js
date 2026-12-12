@@ -4,6 +4,7 @@
 // errors (with real SQLSTATE codes) and "on delete" cascades.
 import { uuid } from './uuid.js'
 import { GENERAL_SEED_QUESTIONS, QUIZ_SET_KAHOOT, QUIZ_TITLE, SEED_QUESTIONS, sortQuestions } from './quizLogic.js'
+import { QUEST_SEED, isActiveStatus } from './questCatalogue.js'
 
 const PREFIX = 'seshmas_demo_'
 const PLAYER_KEY = 'seshmas_player_id'
@@ -19,10 +20,26 @@ const TABLES = [
   'game_state',
   'game_rounds',
   'team_scores',
+  'quests',
+  'quest_settings',
+  'quest_driver',
+  'quest_assignments',
+  'quest_photos',
+  'quest_presence',
+  'award_state',
+  'award_votes',
 ]
 const QUIZ_STATUSES = ['idle', 'question', 'reveal', 'finished']
 const GAME_STATUSES = ['idle', 'countdown', 'live', 'results']
 const TV_VIEWS = ['auto', 'lobby', 'teams', 'quiz', 'gallery']
+// PART 14 (quests, gallery, awards) value lists: the same as the SQL check constraints
+const QUEST_PHASES = ['free', 'game']
+const QUEST_SETTING_PHASES = ['off', 'free', 'game']
+const QUEST_KINDS = ['photo', 'video', 'done', 'shot', 'pick']
+const QUEST_STATUSES = ['offered', 'accepted', 'completed', 'skipped', 'expired', 'cancelled']
+const QUEST_SOURCES = ['auto', 'manual']
+const AWARD_STATUSES = ['idle', 'open', 'ended']
+const AWARD_STEPS = ['bars', 'podium']
 
 // Demo-mode admin: whoever signs up with this username (case-insensitive) becomes an admin, so the
 // admin side can be tried offline. Real deployments set players.is_admin in the database instead.
@@ -439,6 +456,28 @@ function ensureTables() {
   else if (gs.some((r) => r.tv_view === undefined)) save('game_state', gs.map((r) => (r.tv_view === undefined ? { ...r, tv_view: 'auto' } : r)))
   if (load('game_rounds') === null) save('game_rounds', [])
   if (load('team_scores') === null) save('team_scores', [])
+
+  // PART 14: quests, the photos taken for them, the awards show. The single rows exist from the
+  // start (like the SQL's `insert ... on conflict do nothing`); an emptied list stays empty.
+  if (load('quests') === null) {
+    save(
+      'quests',
+      QUEST_SEED.map((s, i) => ({
+        ...rowDefaults('quests'),
+        ...s,
+        id: uuid(),
+        active: true,
+        created_at: new Date(now + i).toISOString(),
+      })),
+    )
+  }
+  for (const name of ['quest_settings', 'quest_driver', 'award_state']) {
+    const rows = load(name)
+    if (!rows || !rows.length) save(name, [rowDefaults(name)])
+  }
+  for (const name of ['quest_assignments', 'quest_photos', 'quest_presence', 'award_votes']) {
+    if (load(name) === null) save(name, [])
+  }
 }
 
 // Exported so tests can re-seed after resetDemo().
@@ -525,6 +564,93 @@ function rowDefaults(table) {
       }
     case 'team_scores':
       return { id: uuid(), created_at: now, round_id: null, note: null, award_key: null }
+    case 'quests':
+      return {
+        id: uuid(),
+        created_at: now,
+        title_lemon: null,
+        label: '',
+        instructions: '',
+        needs_target: false,
+        duo: false,
+        points: 5,
+        partner_points: 0,
+        team_points: 0,
+        team_points_per_photo: 0,
+        max_photos: 1,
+        time_limit_s: null,
+        active: true,
+        position: 0,
+      }
+    case 'quest_settings':
+      return {
+        id: 1,
+        phase: 'off',
+        started_at: null,
+        photo_budget: 300,
+        player_photo_cap: 8,
+        max_offers_per_min: 4,
+        accept_window_s: 300,
+        complete_window_s: 600,
+        pace: 1,
+        updated_at: now,
+      }
+    case 'quest_driver':
+      return { id: 1, lease_owner: null, lease_until: null, pauses: [], version: 0, updated_at: now }
+    case 'quest_assignments':
+      return {
+        id: uuid(),
+        created_at: now,
+        quest_id: null,
+        quest_code: null,
+        phase: 'free',
+        title_lemon: null,
+        label: '',
+        instructions: '',
+        partner_id: null,
+        partner_notified: false,
+        team_id: null,
+        status: 'offered',
+        source: 'auto',
+        seq: 1,
+        offered_at: now,
+        accepted_at: null,
+        accepted_by: null,
+        deadline_at: null,
+        resolved_at: null,
+        completed_by: null,
+        skipped_by: null,
+        picked_player_id: null,
+        points: 0,
+        partner_points: 0,
+        team_points: 0,
+        team_points_per_photo: 0,
+        max_photos: 1,
+        time_limit_s: null,
+        photo_count: 0,
+      }
+    case 'quest_photos':
+      return {
+        id: uuid(),
+        created_at: now,
+        assignment_id: null,
+        quest_id: null,
+        uploader_id: null,
+        player_id: null,
+        partner_id: null,
+        thumb_path: null,
+        thumb_url: null,
+        caption: '',
+        width: null,
+        height: null,
+        hidden: false,
+      }
+    case 'quest_presence':
+      return { last_seen: now } // the primary key is player_id: there is no id column
+    case 'award_state':
+      return { id: 1, status: 'idle', slide: 0, step: 'bars', started_at: null, ended_at: null, version: 0, updated_at: now }
+    case 'award_votes':
+      return { id: uuid(), created_at: now, updated_at: now, target_id: null, value: null }
     default:
       return { id: uuid(), created_at: now }
   }
@@ -537,10 +663,15 @@ const UNIQUE = {
   team_scores: [['award_key']],
   quiz_answers: [['run_id', 'question_id', 'player_id']],
   games: [['title']],
+  quests: [['code']],
+  award_votes: [['vote_key']],
 }
+// tables whose primary key is not `id`
+const PRIMARY_KEY = { quest_presence: 'player_id' }
+const pkOf = (table) => PRIMARY_KEY[table] || 'id'
 
-const constraintsOf = (table) => [['id'], ...(UNIQUE[table] || [])]
-const constraintName = (table, cols) => (cols.length === 1 && cols[0] === 'id' ? `${table}_pkey` : `${table}_${cols.join('_')}_key`)
+const constraintsOf = (table) => [[pkOf(table)], ...(UNIQUE[table] || [])]
+const constraintName = (table, cols) => (cols.length === 1 && cols[0] === pkOf(table) ? `${table}_pkey` : `${table}_${cols.join('_')}_key`)
 
 // Do all columns match, and none of them is null? (How unique constraints compare rows.)
 const sameKey = (cols, a, b) => cols.every((c) => a[c] != null && a[c] === b[c])
@@ -551,6 +682,15 @@ function uniqueViolation(table, row, others, onlyCols = null) {
     if (others.some((o) => sameKey(cols, row, o))) {
       return pgError('23505', `duplicate key value violates unique constraint "${constraintName(table, cols)}"`)
     }
+  }
+  // the partial unique index quest_assignments_one_active: one offered/accepted quest per guest
+  if (
+    table === 'quest_assignments' &&
+    isActiveStatus(row.status) &&
+    (!onlyCols || onlyCols.includes('status') || onlyCols.includes('player_id')) &&
+    others.some((o) => o.player_id != null && o.player_id === row.player_id && isActiveStatus(o.status))
+  ) {
+    return pgError('23505', 'duplicate key value violates unique constraint "quest_assignments_one_active"')
   }
   return null
 }
@@ -606,11 +746,102 @@ function checkRow(table, row, isInsert) {
   } else if (table === 'team_scores') {
     if (row.team_id == null || row.points == null) return notNull('a required column of "team_scores"')
     if (!rowsOf('teams').some((t) => t.id === row.team_id)) return fk('team_id')
+  } else if (table === 'quests') {
+    if (!isInt(row.code)) return notNull('column "code"')
+    if (typeof row.title !== 'string' || !row.title) return notNull('column "title"')
+    if (!QUEST_PHASES.includes(row.phase)) return check('phase')
+    if (!QUEST_KINDS.includes(row.kind)) return check('kind')
+  } else if (table === 'quest_settings') {
+    if (row.id !== 1) return check('id')
+    if (!QUEST_SETTING_PHASES.includes(row.phase)) return check('phase')
+  } else if (table === 'quest_driver') {
+    if (row.id !== 1) return check('id')
+  } else if (table === 'quest_assignments') {
+    if (row.player_id == null) return notNull('column "player_id"')
+    if (row.expires_at == null) return notNull('column "expires_at"')
+    if (typeof row.title !== 'string' || !row.title) return notNull('column "title"')
+    if (!QUEST_PHASES.includes(row.phase)) return check('phase')
+    if (!QUEST_KINDS.includes(row.kind)) return check('kind')
+    if (!QUEST_STATUSES.includes(row.status)) return check('status')
+    if (!QUEST_SOURCES.includes(row.source)) return check('source')
+    const refs = [
+      ['quest_id', 'quests'],
+      ['player_id', 'players'],
+      ['partner_id', 'players'],
+      ['team_id', 'teams'],
+      ['accepted_by', 'players'],
+      ['completed_by', 'players'],
+      ['skipped_by', 'players'],
+      ['picked_player_id', 'players'],
+    ]
+    for (const [col, ref] of refs) {
+      if (row[col] != null && !rowsOf(ref).some((r) => r.id === row[col])) return fk(col)
+    }
+  } else if (table === 'quest_photos') {
+    if (typeof row.path !== 'string' || !row.path) return notNull('column "path"')
+    if (typeof row.url !== 'string' || !row.url) return notNull('column "url"')
+    const refs = [
+      ['assignment_id', 'quest_assignments'],
+      ['quest_id', 'quests'],
+      ['uploader_id', 'players'],
+      ['player_id', 'players'],
+      ['partner_id', 'players'],
+    ]
+    for (const [col, ref] of refs) {
+      if (row[col] != null && !rowsOf(ref).some((r) => r.id === row[col])) return fk(col)
+    }
+  } else if (table === 'quest_presence') {
+    if (row.player_id == null) return notNull('column "player_id"')
+    if (!rowsOf('players').some((p) => p.id === row.player_id)) return fk('player_id')
+  } else if (table === 'award_state') {
+    if (row.id !== 1) return check('id')
+    if (!AWARD_STATUSES.includes(row.status)) return check('status')
+    if (!AWARD_STEPS.includes(row.step)) return check('step')
+  } else if (table === 'award_votes') {
+    for (const col of ['vote_key', 'voter_id', 'question']) {
+      if (row[col] == null || row[col] === '') return notNull(`column "${col}"`)
+    }
+    if (row.value != null && (!isInt(row.value) || row.value < 1 || row.value > 10)) return check('value')
+    if (row.target_id != null && row.target_id === row.voter_id) return check('no_self_vote')
+    const players = rowsOf('players')
+    if (!players.some((p) => p.id === row.voter_id)) return fk('voter_id')
+    if (row.target_id != null && !players.some((p) => p.id === row.target_id)) return fk('target_id')
   }
   return null
 }
 
 // ---- delete cascades (mirror the SQL "on delete" rules) ----
+// "on delete set null": those columns become null where they point at a deleted row.
+function nullRefs(name, cols, gone) {
+  const rows = rowsOf(name)
+  let changed = false
+  const fixed = rows.map((r) => {
+    let out = r
+    for (const c of cols) {
+      if (r[c] != null && gone.has(r[c])) {
+        if (out === r) out = { ...r }
+        out[c] = null
+        changed = true
+      }
+    }
+    return out
+  })
+  if (changed) {
+    save(name, fixed)
+    notify(name)
+  }
+}
+
+// "on delete cascade": the rows matching `doomed` go away, and their own dependants with them.
+function dropRows(name, doomed) {
+  const rows = rowsOf(name)
+  const removed = rows.filter(doomed)
+  if (!removed.length) return
+  save(name, rows.filter((r) => !doomed(r)))
+  notify(name)
+  cascadeAfterDelete(name, removed)
+}
+
 function cascadeAfterDelete(table, removed) {
   if (!removed.length) return
   const gone = new Set(removed.map((r) => r.id))
@@ -651,7 +882,14 @@ function cascadeAfterDelete(table, removed) {
       save('teams', fixedTeams)
       notify('teams')
     }
+    // PART 14: their quests go; they vanish from other guests' quests, photos and awards votes
+    dropRows('quest_assignments', (a) => gone.has(a.player_id))
+    nullRefs('quest_assignments', ['partner_id', 'accepted_by', 'completed_by', 'skipped_by', 'picked_player_id'], gone)
+    nullRefs('quest_photos', ['uploader_id', 'player_id', 'partner_id'], gone)
+    dropRows('quest_presence', (r) => gone.has(r.player_id))
+    dropRows('award_votes', (v) => gone.has(v.voter_id) || gone.has(v.target_id))
   } else if (table === 'teams') {
+    nullRefs('quest_assignments', ['team_id'], gone)
     const ts = rowsOf('team_scores')
     const keptTs = ts.filter((r) => !gone.has(r.team_id))
     if (keptTs.length !== ts.length) {
@@ -718,6 +956,11 @@ function cascadeAfterDelete(table, removed) {
       save('team_scores', fixed)
       notify('team_scores')
     }
+  } else if (table === 'quests') {
+    nullRefs('quest_assignments', ['quest_id'], gone)
+    nullRefs('quest_photos', ['quest_id'], gone)
+  } else if (table === 'quest_assignments') {
+    nullRefs('quest_photos', ['assignment_id'], gone)
   } else if (table === 'quiz_questions') {
     const answers = rowsOf('quiz_answers')
     const keptAnswers = answers.filter((a) => !gone.has(a.question_id))

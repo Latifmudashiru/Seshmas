@@ -4,6 +4,10 @@ import { useTeams } from '../useTeams'
 import { useAdmin } from '../useAdmin'
 import { useGame } from '../useGame'
 import { useKahootAutoRun, useQuiz } from '../useQuiz'
+import { useQuests } from '../useQuests'
+import { useQuestDriver } from '../useQuestDriver'
+import { useQuestPresence } from '../useQuestPresence'
+import { useAwards } from '../useAwards'
 import Dashboard from './Dashboard'
 import Guests from './Guests'
 import Leaderboard from './Leaderboard'
@@ -16,6 +20,8 @@ import { preGamePhase, useNextGameClock } from '../useNextGameClock'
 import Quiz from './Quiz'
 import QuizEditor from './QuizEditor'
 import QuizLiveBanner from './QuizLiveBanner'
+import QuestHost from './QuestHost'
+import AwardsHost from './AwardsHost'
 import LiveDot from './LiveDot'
 import { IconHome, IconTrophy, IconGuests, IconQR } from './Icons'
 
@@ -51,6 +57,11 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
     clockReady: game.clockReady,
   })
   useKahootAutoRun(quiz, isAdmin)
+  const quests = useQuests({ playerId, players, offsetMs: game.serverOffsetMs, clockReady: game.clockReady })
+  // "this phone is open" heartbeat for the quest scheduler; admin phones also drive the scheduler
+  useQuestPresence({ playerId, enabled: !!playerId, offsetMs: game.serverOffsetMs })
+  useQuestDriver({ enabled: isAdmin, game, quiz })
+  const awards = useAwards({ playerId })
 
   const me = players.find((p) => p.id === playerId)
 
@@ -146,9 +157,10 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
   }
 
   const adminBanner = isAdmin && game.available && game.status !== 'idle'
+  const showAwardsBanner = awards.available && awards.isOpen
 
   return (
-    <div className={`shell ${showQuizBanner ? 'has-quiz-banner' : ''}`}>
+    <div className={`shell ${showQuizBanner ? 'has-quiz-banner' : ''} ${showAwardsBanner ? 'has-awards-banner' : ''}`}>
       {teamToast}
       {/* Top Header - Pure writing branding */}
       <header className="topbar">
@@ -223,9 +235,11 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
             playerId={playerId}
             onLeave={onLeave}
             teamsState={teamsState}
+            quests={quests}
           />
         )}
         {showQuizBanner && !top && <div className="quiz-banner-spacer" aria-hidden="true" />}
+        {showAwardsBanner && !top && <div className="awards-banner-spacer" aria-hidden="true" />}
       </main>
 
       {/* Bottom 4-Tab Bar: No wrap, equal distribution */}
@@ -253,6 +267,18 @@ export default function Shell({ playerId, onLeave, initialProfile }) {
       {showQuizBanner && (
         <QuizLiveBanner summary={quiz.summary} isAdmin={isAdmin} raised={!top} onOpen={openQuiz} />
       )}
+
+      <QuestHost
+        quests={quests}
+        players={players}
+        playerId={playerId}
+        team={teamsState.myTeam}
+        hidden={game.available && game.status !== 'idle'}
+        calm={quiz.isLive}
+        lifted={showQuizBanner}
+      />
+
+      <AwardsHost awards={awards} players={players} playerId={playerId} autoOpen={!isAdmin} />
 
       {top && (
         <div className="overlay" key={`${top.type}-${top.id}-${stack.length}`}>

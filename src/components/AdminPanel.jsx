@@ -6,6 +6,9 @@ import AdminTeams from './admin/AdminTeams'
 import AdminGuests from './admin/AdminGuests'
 import AdminQuiz from './admin/AdminQuiz'
 import AdminTv from './admin/AdminTv'
+import AdminQuests from './admin/AdminQuests'
+import AdminGallery from './admin/AdminGallery'
+import AdminAwards from './admin/AdminAwards'
 
 const SECTIONS = [
   { id: 'games', label: 'Games' },
@@ -13,6 +16,9 @@ const SECTIONS = [
   { id: 'teams', label: 'Teams' },
   { id: 'guests', label: 'Guests' },
   { id: 'quiz', label: 'Quiz' },
+  { id: 'quests', label: 'Quests' },
+  { id: 'gallery', label: 'Photos' },
+  { id: 'awards', label: 'Awards' },
   { id: 'tv', label: 'TV' },
 ]
 
@@ -119,6 +125,9 @@ export default function AdminPanel({
           {section === 'guests' && (
             <AdminGuests players={players} teamsState={teamsState} playerId={playerId} notify={notify} onOpenProfile={onOpenProfile} />
           )}
+          {section === 'quests' && <AdminQuests players={players} notify={notify} />}
+          {section === 'gallery' && <AdminGallery notify={notify} />}
+          {section === 'awards' && <AdminAwards game={game} players={players} playerId={playerId} notify={notify} />}
           {section === 'tv' && <AdminTv game={game} notify={notify} />}
           {section === 'quiz' && (
             <AdminQuiz quiz={quiz} onOpenQuiz={onOpenQuiz} onOpenQuizEditor={onOpenQuizEditor} />
