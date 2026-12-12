@@ -30,6 +30,7 @@ import TvAwards from './TvAwards'
 
 const OPTION_COLORS = ['#E63946', '#3B82F6', '#DDA83A', '#2ED573']
 const IDLE_HIDE_MS = 3000
+const WIFI_NAME = 'CommunityFibre10Gb_07EE7'
 const WIFI_PASSWORD = '9tPwxn1q2@'
 
 function useViewport() {
@@ -800,7 +801,8 @@ function Lobby({ guestCount, nextGame, nextGameAt, offsetMs, size }) {
           <strong>{partyCode}</strong>
         </div>
         <div className="tv-code tv-wifi">
-          <span className="tv-label">WIFI PASSWORD</span>
+          <span className="tv-label">WIFI</span>
+          <span className="tv-wifi-name">{WIFI_NAME}</span>
           <strong>{WIFI_PASSWORD}</strong>
         </div>
         <p className="tv-guests">

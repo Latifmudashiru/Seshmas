@@ -1317,3 +1317,8 @@
   text-transform: none;
   color: var(--text-primary);
 }
+.tv-join-panel .tv-wifi-name {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: calc(var(--u) * 1.7);
+  color: var(--text-secondary);
+}
